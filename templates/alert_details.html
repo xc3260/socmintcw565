@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+
+{% block title %}Alert #{{ alert.id }} Details - SOCMINT Platform{% endblock %}
+
+{% block page_title %}🚨 Alert Details Inspector: ID #{{ alert.id }}{% endblock %}
+{% block page_subtitle %}Review threat metadata, execute passive investigations, or convert incidents to case portfolios.{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 20px;">
+    <a href="{{ url_for('alerts.alerts') }}">← Back to Alerts Queue</a>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 2.5fr; gap: 25px; margin-bottom: 30px;">
+    
+    <!-- Left Column: Operations and Parameters Settings -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- Metadata Overview Card -->
+        <div class="panel" style="margin: 0; display: flex; flex-direction: column; gap: 15px;">
+            <h2 style="border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px; margin-bottom: 5px;">Threat Profile</h2>
+            
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Target Handle</span>
+                <strong style="color: #00c8ff; font-size: 16px;">{{ alert.username }}</strong>
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Source Platform</span>
+                <span style="color: white; font-weight: 500;">{{ alert.platform }}</span>
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Scam Classification</span>
+                <span style="color: white; font-weight: 500;">{{ alert.alert_type }}</span>
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Severity Classification</span>
+                {% if alert.severity == 'Critical' %}
+                    <span class="severity-critical">CRITICAL</span>
+                {% elif alert.severity == 'High' %}
+                    <span class="severity-high">HIGH</span>
+                {% elif alert.severity == 'Medium' %}
+                    <span class="severity-medium">MEDIUM</span>
+                {% else %}
+                    <span class="severity-low">LOW</span>
+                {% endif %}
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Resolution Status</span>
+                {% if alert.status == 'New' %}
+                    <span style="color: #00c8ff; font-weight: bold;">● New</span>
+                {% elif alert.status == 'Assigned' %}
+                    <span style="color: #cbd5e1;">● Assigned</span>
+                {% elif alert.status == 'Investigating' %}
+                    <span class="status-investigating">● Investigating</span>
+                {% elif alert.status == 'Resolved' or alert.status == 'Closed' %}
+                    <span class="status-complete">● Closed</span>
+                {% elif alert.status == 'Escalated' %}
+                    <span class="status-open">● Escalated</span>
+                {% else %}
+                    <span style="color: #c084fc; font-weight: bold;">● Case Converted (Case #{{ alert.case_id }})</span>
+                {% endif %}
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Lead Investigator</span>
+                <strong style="color: white;">🕵️ {{ alert.assigned_to or 'Unassigned' }}</strong>
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Captured Timestamp</span>
+                <span style="color: white; font-size: 14px;">{{ alert.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+            </div>
+        </div>
+
+        <!-- Role Actions Panel -->
+        <div class="panel" style="margin: 0;">
+            <h2>Operations Console</h2>
+            
+            {% if current_user.role == 'admin' %}
+            <!-- Admin Only: Assign/Reassign Officer -->
+            <form method="POST" action="{{ url_for('alerts.assign_alert', alert_id=alert.id) }}" style="margin-bottom: 20px;">
+                <label for="assigned_to">Assign Active Officer</label>
+                <select name="assigned_to" id="assigned_to">
+                    <option value="">Choose officer...</option>
+                    {% for off in officers %}
+                        <option value="{{ off.username }}" {% if alert.assigned_to == off.username %}selected{% endif %}>
+                            🕵️ {{ off.username }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <button type="submit" style="width: 100%; margin-top: 10px;">🔑 Assign Officer</button>
+            </form>
+
+            <hr style="border-color: rgba(255,255,255,0.08); margin: 15px 0;">
+
+            <!-- Admin Only: Escalate Alert -->
+            <form method="POST" action="{{ url_for('alerts.escalate_alert', alert_id=alert.id) }}" style="margin-bottom: 20px;">
+                <button type="submit" class="severity-critical" style="width: 100%; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; padding: 12px;">
+                    ⚠️ Escalate Alert to Critical
+                </button>
+            </form>
+
+            <hr style="border-color: rgba(255,255,255,0.08); margin: 15px 0;">
+            {% endif %}
+
+            <!-- Actions: Close Alert -->
+            {% if current_user.role == 'admin' or alert.assigned_to == current_user.username %}
+            <form method="POST" action="{{ url_for('alerts.close_alert', alert_id=alert.id) }}" style="margin-bottom: 20px;">
+                <button type="submit" class="status-complete" style="width: 100%; background: rgba(34, 197, 94, 0.15); border: 1px solid #22c55e; padding: 12px; font-weight: bold;">
+                    ✅ Resolve and Close Alert
+                </button>
+            </form>
+            {% else %}
+            <p style="color: #94a3b8; font-size: 13px; text-align: center; font-style: italic;">Only assigned operators can update configuration parameters.</p>
+            {% endif %}
+
+            {% if current_user.role == 'admin' %}
+            <hr style="border-color: rgba(255,255,255,0.08); margin: 15px 0;">
+            <!-- Admin Only: Delete Alert -->
+            <form method="POST" action="{{ url_for('alerts.delete_alert', alert_id=alert.id) }}" onsubmit="return confirm('Confirm permanent deletion of alert #{{ alert.id }}?')">
+                <button type="submit" style="width: 100%; background: transparent; border: 1px solid #ef4444; color: #ef4444; padding: 12px;">
+                    🗑️ Delete Threat Record
+                </button>
+            </form>
+            {% endif %}
+        </div>
+
+    </div>
+
+    <!-- Right Column: Evidence, Notes Form, Timelines and Escalations -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- Risk and AI Analysis Card -->
+        <div class="panel" style="margin: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 12px; margin-bottom: 15px;">
+                <h2>Platform Threat Analytics</h2>
+                <div style="background: rgba(0, 200, 255, 0.1); border: 1px solid rgba(0, 200, 255, 0.3); padding: 5px 15px; border-radius: 6px; font-family: 'Share Tech Mono', monospace; font-size: 20px; font-weight: bold; color: #00c8ff;">
+                    Threat Risk: {{ alert.risk_score }}%
+                </div>
+            </div>
+            <p style="color: #cbd5e1; line-height: 1.6;">{{ alert.explanation or 'No passive intelligence payload logs generated.' }}</p>
+        </div>
+
+        <!-- Originating Telegram Message Context -->
+        {% if alert.telegram_message %}
+        <div class="panel" style="margin: 0; border-color: rgba(0, 200, 255, 0.4);">
+            <h2 style="color: #00c8ff; display: flex; align-items: center; gap: 8px;">
+                💬 Originating Telegram Message Context
+            </h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-top: 15px; margin-bottom: 15px; background: rgba(0,0,0,0.2); padding: 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);">
+                <div>
+                    <span style="color: #94a3b8; font-size: 11px; text-transform: uppercase; font-weight: bold; display: block;">Sender Handle</span>
+                    <strong style="color: white; font-size: 14px;">{{ alert.telegram_message.username }}</strong>
+                </div>
+                <div>
+                    <span style="color: #94a3b8; font-size: 11px; text-transform: uppercase; font-weight: bold; display: block;">Telegram User ID</span>
+                    <strong style="color: white; font-family: 'Share Tech Mono', monospace; font-size: 14px;">{{ alert.telegram_message.user_id }}</strong>
+                </div>
+                <div>
+                    <span style="color: #94a3b8; font-size: 11px; text-transform: uppercase; font-weight: bold; display: block;">Threat Category</span>
+                    <span style="color: #ef4444; font-weight: bold; font-size: 14px;">{{ alert.telegram_message.category }}</span>
+                </div>
+                <div>
+                    <span style="color: #94a3b8; font-size: 11px; text-transform: uppercase; font-weight: bold; display: block;">Capture Ingest Time</span>
+                    <span style="color: white; font-family: 'Share Tech Mono', monospace; font-size: 13px;">{{ alert.telegram_message.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                </div>
+            </div>
+            <label style="color: #94a3b8; font-size: 11px; text-transform: uppercase; font-weight: bold; display: block; margin-bottom: 5px;">Message Body</label>
+            <div class="results-box" style="padding: 12px; font-family: 'Share Tech Mono', monospace; color: #a7f3d0; background: #0b1020; border: 1px solid rgba(255,255,255,0.05); border-radius: 6px; margin-bottom: 15px;">
+                <pre style="white-space: pre-wrap; word-wrap: break-word; margin: 0; font-size: 13px;">{{ alert.telegram_message.message_body }}</pre>
+            </div>
+            <label style="color: #94a3b8; font-size: 11px; text-transform: uppercase; font-weight: bold; display: block; margin-bottom: 5px;">AI Classification Rationale</label>
+            <p style="color: #cbd5e1; font-size: 13.5px; margin: 0; line-height: 1.4; font-style: italic;">
+                {{ alert.telegram_message.explanation }}
+            </p>
+        </div>
+        {% endif %}
+
+        <!-- Evidence log -->
+        <div class="panel" style="margin: 0;">
+            <h2>Intercepted Evidence Payload</h2>
+            <div class="results-box" style="min-height: 120px; padding: 15px; font-family: 'Share Tech Mono', monospace; color: #a7f3d0; background: #0b1020; border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; margin-top: 10px;">
+                {% if alert.raw_message %}
+                    <pre style="white-space: pre-wrap; word-wrap: break-word;">{{ alert.raw_message }}</pre>
+                {% else %}
+                    <span style="color: #94a3b8; font-style: italic;">No raw content captures for this alert signal.</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Escalation to Case File -->
+        {% if not alert.case_id %}
+            {% if current_user.role == 'admin' or alert.assigned_to == current_user.username %}
+            <div class="panel" style="margin: 0; background: linear-gradient(135deg, #16213e, #1a1a2e); border-color: rgba(139, 92, 246, 0.4);">
+                <h2 style="color: #c084fc;">⚡ Escalate to Active Case Management</h2>
+                <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 15px; margin-top: 8px;">
+                    Escalating this threat signal will initialize an active Case File. 
+                    All notes logs, evidence dumps, and timelines will be mapped to the new portfolio.
+                </p>
+                <form method="POST" action="{{ url_for('alerts.convert_to_case', alert_id=alert.id) }}">
+                    <label for="case_title">Case File Name</label>
+                    <input type="text" id="case_title" name="case_title" value="Case File: {{ alert.alert_type }} - {{ alert.username }}" required style="background: #0b1020; margin-bottom: 15px;">
+                    
+                    <button type="submit" style="background: linear-gradient(90deg, #8b5cf6, #c084fc); color: white; border: none; width: 100%;">
+                        ⚡ Initialize Case File & Escalated Threat
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+        {% else %}
+        <div class="panel" style="margin: 0; border-color: rgba(34, 197, 94, 0.4); display: flex; align-items: center; justify-content: space-between; padding: 20px;">
+            <div>
+                <strong style="color: #22c55e; display: block;">🛡️ Escalated Case established</strong>
+                <span style="color: #cbd5e1; font-size: 13px;">This alert signal has been linked to Case #{{ alert.case_id }}</span>
+            </div>
+            <a href="{{ url_for('cases.case_details', case_id=alert.case_id) }}" class="btn-view" style="padding: 10px 20px; border-radius: 6px;">Access Case File</a>
+        </div>
+        {% endif %}
+
+        <!-- Active OSINT Investigation Launcher -->
+        {% if alert.status != 'Closed' and alert.status != 'Converted To Case' %}
+            {% if current_user.role == 'admin' or alert.assigned_to == current_user.username %}
+            <div class="panel" style="margin: 0; border-color: rgba(59, 130, 246, 0.4);">
+                <h2>🔍 Launch OSINT Workspace Scanner</h2>
+                <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 15px; margin-top: 8px;">
+                    Trigger an OSINT target lookup scan (Sherlock/Shodan banners) on target handle '{{ alert.username }}'.
+                </p>
+                <form method="POST" action="{{ url_for('alerts.start_investigation', alert_id=alert.id) }}">
+                    <button type="submit" style="background: #3b82f6; color: white; border: none; width: 100%;">
+                        🔍 Launch OSINT Scanning Engine
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+        {% endif %}
+
+        <!-- Note Addition Form & Alert Timeline -->
+        <div class="panel" style="margin: 0;">
+            <h2>Add Analyst Comment Note</h2>
+            <form method="POST" action="{{ url_for('alerts.add_alert_note', alert_id=alert.id) }}" style="margin-bottom: 20px; display: flex; gap: 10px;">
+                <input type="text" name="note_text" placeholder="Type comments notes..." required style="background: #0b1020; margin: 0; flex: 1;">
+                <button type="submit" style="flex-shrink: 0;">✍️ Log Note</button>
+            </form>
+
+            <h2>Alert Event Timeline</h2>
+            <div class="timeline" style="margin-top: 15px; display: flex; flex-direction: column; gap: 15px;">
+                {% if timeline %}
+                    {% for item in timeline %}
+                    <div style="display: flex; gap: 15px; border-left: 2px solid #00c8ff; padding-left: 15px; position: relative;">
+                        <span style="position: absolute; left: -6px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: #00c8ff; box-shadow: 0 0 8px #00c8ff;"></span>
+                        <div style="flex: 1; display: flex; justify-content: space-between;">
+                            <div>
+                                <strong style="color: #ffffff; display: block; font-size: 14px;">{{ item.activity_type }}</strong>
+                                <p style="color: #cbd5e1; font-size: 13.5px; margin-top: 4px;">{{ item.description }}</p>
+                            </div>
+                            <div style="text-align: right; font-size: 11px; color: #94a3b8; flex-shrink: 0; margin-left: 15px;">
+                                <span>🕵️ {{ item.operator }}</span>
+                                <span style="display: block; margin-top: 2px; font-family: 'Share Tech Mono', monospace;">{{ item.timestamp.strftime('%Y-%m-%d %H:%M') }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="color: #94a3b8; font-style: italic; font-size: 13px;">No events recorded on timeline yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block title %}YouTube Intelligence Cockpit - SOCMINT Platform{% endblock %}
+
+{% block extra_head %}
+<style>
+    .cockpit-grid {
+        display: grid;
+        grid-template-columns: 1.5fr 1fr;
+        gap: 25px;
+        margin-top: 20px;
+    }
+    .badge-youtube {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 11px;
+        background: rgba(239, 68, 68, 0.1);
+        color: #ef4444;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-weight: bold;
+        text-transform: uppercase;
+        border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+    .loading-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(8, 13, 26, 0.85);
+        z-index: 9999;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+    }
+    .spinner {
+        width: 60px;
+        height: 60px;
+        border: 4px solid rgba(239, 68, 68, 0.1);
+        border-top-color: #ef4444;
+        border-radius: 50%;
+        animation: spin 1s infinite linear;
+        box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);
+    }
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+    .loading-text {
+        color: #ffffff;
+        font-size: 18px;
+        margin-top: 20px;
+        font-family: 'Share Tech Mono', monospace;
+        letter-spacing: 1px;
+        text-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+    }
+</style>
+{% endblock %}
+
+{% block page_title %}📹 YouTube Intelligence & Metadata Workstation{% endblock %}
+{% block page_subtitle %}Extract forensic metadata profiles, analyze thumbnails evidence, check verified channels, and store snapshots in case folders.{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <a href="{{ url_for('youtube.history') }}" class="btn-view" style="padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 8px;">
+            📜 View Query Audit Logs History
+        </a>
+    </div>
+</div>
+
+<div class="cockpit-grid">
+    <!-- Left Column: Search Form -->
+    <div class="panel" style="margin: 0; display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 10px;">
+                <h2 style="margin: 0; font-size: 18px;">Target Metadata Collector</h2>
+                <span class="badge-youtube">YouTube OSINT</span>
+            </div>
+            <p style="color: #cbd5e1; font-size: 13.5px; line-height: 1.5; margin-bottom: 20px;">
+                Input a YouTube URL (videos, shorts, streams) or channel identifiers (handles like @username, channel IDs, about pages links).
+                The parser will securely fetch, structured verify, and snapshot all public metrics, description assets, and related thumbnails.
+            </p>
+        </div>
+
+        <form method="POST" action="{{ url_for('youtube.analyze') }}" onsubmit="showLoader()">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            
+            <label for="query">Target URL, Shorts link, Handle, or Video ID</label>
+            <input type="text" id="query" name="query" placeholder="e.g., https://www.youtube.com/watch?v=dQw4w9WgXcQ or @ChannelHandle" required style="background: #0b1020; margin-bottom: 15px;" value="{{ prefilled_query or '' }}">
+            
+            <div style="display: grid; grid-template-columns: 1fr; gap: 15px; margin-bottom: 15px;">
+                <div>
+                    <label for="analysis_type">Analysis Target Mode</label>
+                    <select name="analysis_type" id="analysis_type">
+                        <option value="auto">Auto-Detect Query Type (Recommended)</option>
+                        <option value="video">Force Video Investigation</option>
+                        <option value="channel">Force Channel Profile Recon</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 15px; margin-bottom: 15px;">
+                <div>
+                    <label for="case_bind">Link Active Case Portfolio</label>
+                    <select name="case_id" id="case_bind">
+                        <option value="">Unlinked Lookup</option>
+                        {% for case in active_cases %}
+                            <option value="{{ case.id }}">#{{ case.id }} - {{ case.case_title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="alert_bind">Link Threat Signal Alert</label>
+                    <select name="alert_id" id="alert_bind">
+                        <option value="">Unlinked</option>
+                        {% for alert in active_alerts %}
+                            <option value="{{ alert.id }}">#{{ alert.id }} - {{ alert.alert_type }} ({{ alert.username }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            
+            <button type="submit" style="width: 100%; margin-top: 10px; background: #ef4444; color: white; font-weight: bold; border: none; padding: 12px; border-radius: 6px; cursor: pointer;">
+                ⚡ Collect & Snapshot Metadata
+            </button>
+        </form>
+    </div>
+
+    <!-- Right Column: Quick Guidance -->
+    <div class="panel" style="margin: 0; display: flex; flex-direction: column; gap: 15px;">
+        <h2>Forensic Intelligence Guidelines</h2>
+        <div style="display: flex; flex-direction: column; gap: 12px; font-size: 13.5px; line-height: 1.5; color: #cbd5e1;">
+            <div style="border-left: 2px solid #ef4444; padding-left: 10px;">
+                <strong style="color: #white; display: block;">Video Queries</strong>
+                Parses upload times, viewing ratios, descriptions, tags, and all thumbnail resolutions. Instantly checks the summary report for cryptocurrency wallet structures or external scam links.
+            </div>
+            <div style="border-left: 2px solid #3b82f6; padding-left: 10px;">
+                <strong style="color: #white; display: block;">Channel Profiles</strong>
+                Identifies creation date, verifying credentials, subscriber metrics, external social handles, and catalogs recent video feeds.
+            </div>
+            <div style="border-left: 2px solid #10b981; padding-left: 10px;">
+                <strong style="color: #white; display: block;">Evidence Collection</strong>
+                All queries generate metadata snapshots stored permanently in the audit tables. These logs can be attached to cases to serve as court-admissible digital evidence briefs.
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- History Section at Bottom -->
+<div class="table-card" style="margin-top: 30px;">
+    <h2>Recent Preserved YouTube Investigations</h2>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Record ID</th>
+                    <th>Lookup Query</th>
+                    <th>Category</th>
+                    <th>Investigator</th>
+                    <th>Linked Case</th>
+                    <th>Ingestion Date</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if recent_analyses %}
+                    {% for run in recent_analyses %}
+                    <tr>
+                        <td>#{{ run.id }}</td>
+                        <td>
+                            <code style="color: #cbd5e1; background: rgba(255,255,255,0.05); padding: 2px 5px; border-radius: 4px; font-size: 12px;">{{ run.query }}</code>
+                        </td>
+                        <td>
+                            {% if run.analysis_type == 'video' %}
+                                <span style="color: #ffffff; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Video</span>
+                            {% else %}
+                                <span style="color: #ffffff; background: rgba(59, 130, 246, 0.15); border: 1px solid #3b82f6; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Channel</span>
+                            {% endif %}
+                        </td>
+                        <td>🕵️ {{ run.investigator }}</td>
+                        <td>
+                            {% if run.case_id %}
+                                <span style="background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.2); color: #c084fc; font-size: 11px; padding: 2px 6px; border-radius: 4px;">📂 Case #{{ run.case_id }}</span>
+                            {% else %}
+                                <span style="color: #94a3b8; font-style: italic; font-size: 11px;">Unlinked</span>
+                            {% endif %}
+                        </td>
+                        <td style="font-family: 'Share Tech Mono', monospace; font-size: 12px;">{{ run.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            <a href="{{ url_for('youtube.analysis_details', analysis_id=run.id) }}" class="btn-view" style="padding: 4px 10px; font-size: 12px; font-weight: 600; text-decoration: none; border-radius: 4px; display: inline-block;">
+                                View Snapshot
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: #94a3b8; padding: 20px;">No YouTube metadata snapshots cataloged in database registry yet.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Loading overlay blocker -->
+<div id="loaderOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loaderText" class="loading-text">Harvesting YouTube Metadata...</div>
+    <p style="color: #cbd5e1; font-size: 13px; margin-top: 10px; font-style: italic;">Enforcing validation constraints, extracting structured details & thumbnails...</p>
+</div>
+
+<script>
+    function showLoader() {
+        document.getElementById('loaderOverlay').style.display = 'flex';
+    }
+</script>
+{% endblock %}

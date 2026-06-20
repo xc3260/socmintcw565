@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOCMINT Dashboard Login</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Segoe UI, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #0b1020;
+            overflow: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: absolute;
+            width: 600px;
+            height: 600px;
+            background: #00c8ff;
+            border-radius: 50%;
+            filter: blur(200px);
+            opacity: 0.15;
+            top: -150px;
+            left: -150px;
+        }
+
+        body::after {
+            content: '';
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            background: #3b82f6;
+            border-radius: 50%;
+            filter: blur(200px);
+            opacity: 0.1;
+            bottom: -150px;
+            right: -150px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;
+            height: 650px;
+            display: flex;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+            z-index: 1;
+        }
+
+        .left {
+            flex: 1;
+            padding: 60px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            color: white;
+        }
+
+        .left h1 {
+            font-size: 3rem;
+            color: #00c8ff;
+            margin-bottom: 15px;
+        }
+
+        .left p {
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            line-height: 1.8;
+        }
+
+        .badge {
+            display: inline-block;
+            margin-top: 25px;
+            padding: 10px 18px;
+            border-radius: 30px;
+            background: rgba(0, 200, 255, 0.15);
+            color: #00c8ff;
+            width: max-content;
+        }
+
+        .right {
+            width: 420px;
+            background: rgba(0, 0, 0, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+
+        .login-card {
+            width: 100%;
+        }
+
+        .login-card h2 {
+            color: white;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            color: #cbd5e1;
+            margin-bottom: 8px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 14px;
+            background: #111827;
+            border: 1px solid #374151;
+            border-radius: 10px;
+            color: white;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        .input-group input:focus {
+            border-color: #00c8ff;
+            box-shadow: 0 0 15px rgba(0, 200, 255, 0.3);
+        }
+
+        .password-wrapper {
+            position: relative;
+        }
+
+        .toggle-password {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            cursor: pointer;
+            color: #94a3b8;
+        }
+
+        .options {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 25px;
+            color: #cbd5e1;
+            font-size: 0.9rem;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            background: #00c8ff;
+            color: #0b1020;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 20px rgba(0, 200, 255, 0.4);
+        }
+
+        .error {
+            color: #ef4444;
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        @media(max-width:900px) {
+
+            .container {
+                flex-direction: column;
+                height: auto;
+                margin: 20px;
+            }
+
+            .right {
+                width: 100%;
+            }
+
+            .left {
+                padding: 40px;
+            }
+
+            .left h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="left">
+            <h1>SOCMINT</h1>
+
+            <p>
+                Social Media Intelligence Dashboard designed for
+                monitoring public threat signals, scam activity,
+                suspicious online behavior and intelligence reporting.
+            </p>
+
+            <div class="badge">
+                Cyber Intelligence Platform
+            </div>
+        </div>
+
+        <div class="right">
+
+            <div class="login-card">
+
+                <h2>Officer Login</h2>
+
+                <form id="loginForm">
+
+                    <div class="input-group">
+                        <label>Username</label>
+                        <input type="text" id="username" required>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Password</label>
+
+                        <div class="password-wrapper">
+                            <input type="password" id="password" required>
+                            <span class="toggle-password" onclick="togglePassword()">👁</span>
+                        </div>
+                    </div>
+
+                    <div class="options">
+                        <label>
+                            <input type="checkbox">
+                            Remember Me
+                        </label>
+                    </div>
+
+                    <button type="submit">
+                        Sign In
+                    </button>
+
+                    <div class="error" id="error"></div>
+
+                </form>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        function togglePassword() {
+
+            const password = document.getElementById("password");
+
+            password.type =
+                password.type === "password"
+                    ? "text"
+                    : "password";
+        }
+
+        document
+            .getElementById("loginForm")
+            .addEventListener("submit", function (e) {
+
+                e.preventDefault();
+
+                const username =
+                    document.getElementById("username").value;
+
+                const password =
+                    document.getElementById("password").value;
+
+                if (username === "" || password === "") {
+
+                    document.getElementById("error").innerText =
+                        "Please fill all fields";
+
+                    return;
+                }
+
+                // Replace with backend auth later
+                window.location.href = "dashboard.html";
+            });
+    </script>
+
+</body>
+
+</html>

@@ -1,0 +1,436 @@
+{% extends "base.html" %}
+
+{% block title %}OSINT Workstation - SOCMINT Platform{% endblock %}
+
+{% block extra_head %}
+<style>
+    .tools-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 20px;
+        margin-top: 20px;
+    }
+    .tool-card {
+        border-radius: 12px;
+        transition: all 0.25s ease;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .tool-card:hover {
+        transform: translateY(-2px);
+        border-color: rgba(0, 200, 255, 0.3);
+        box-shadow: 0 8px 20px rgba(0, 200, 255, 0.05);
+    }
+    .tool-badge {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 11px;
+        background: rgba(0, 200, 255, 0.1);
+        color: #00c8ff;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-weight: bold;
+        text-transform: uppercase;
+        border: 1px solid rgba(0, 200, 255, 0.15);
+    }
+    .loading-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(8, 13, 26, 0.85);
+        z-index: 9999;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+    }
+    .spinner {
+        width: 60px;
+        height: 60px;
+        border: 4px solid rgba(0, 200, 255, 0.1);
+        border-top-color: #00c8ff;
+        border-radius: 50%;
+        animation: spin 1s infinite linear;
+        box-shadow: 0 0 15px rgba(0, 200, 255, 0.2);
+    }
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+    .loading-text {
+        color: #ffffff;
+        font-size: 18px;
+        margin-top: 20px;
+        font-family: 'Share Tech Mono', monospace;
+        letter-spacing: 1px;
+        text-shadow: 0 0 8px rgba(0, 200, 255, 0.5);
+    }
+</style>
+{% endblock %}
+
+{% block page_title %}🛠️ OSINT Analyst Workstation Console{% endblock %}
+{% block page_subtitle %}Execute passive queries, trace user accounts across registries, audit domains, and save reports into case logs.{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <a href="{{ url_for('osint.history') }}" class="btn-view" style="padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 8px;">
+            📜 View Execution Logs History
+        </a>
+    </div>
+</div>
+
+<div class="tools-grid">
+    
+    <!-- Username Investigation -->
+    <div class="panel tool-card">
+        <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h2 style="margin: 0; font-size: 18px;">Username Footprint Lookup</h2>
+                <span class="tool-badge">Sherlock & maigret</span>
+            </div>
+            <p style="color: #cbd5e1; font-size: 13.5px; line-height: 1.5; margin-bottom: 20px;">
+                Queries account registries globally to discover matching profiles, aliases, and public links matching target username handle.
+            </p>
+        </div>
+        <form method="POST" action="{{ url_for('osint.run_tool_route') }}" onsubmit="showLoader('Sherlock / Maigret')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="username_tool">Select Tool</label>
+            <select name="tool_name" style="margin-bottom: 12px;">
+                <option value="Sherlock" {% if prefilled_tool == 'Sherlock' %}selected{% endif %}>Sherlock (Fast Account Finder)</option>
+                <option value="maigret" {% if prefilled_tool == 'maigret' %}selected{% endif %}>maigret (Deep Alias Analysis)</option>
+            </select>
+            
+            <label for="username_query">Suspect Handle / Username</label>
+            <input type="text" id="username_query" name="query" placeholder="e.g. JohnDoe123" required 
+                   value="{% if prefilled_tool in ['Sherlock', 'maigret'] %}{{ prefilled_target }}{% endif %}" style="background: #0b1020;">
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; margin-top: 15px;">
+                <div>
+                    <label for="case_bind_username">Link Case Portfolio</label>
+                    <select name="case_id" id="case_bind_username">
+                        <option value="">Unlinked Scan</option>
+                        {% for case in active_cases %}
+                            <option value="{{ case.id }}" {% if prefilled_case == case.id|string %}selected{% endif %}>#{{ case.id }} - {{ case.case_title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="alert_bind_username">Link Alert</label>
+                    <select name="alert_id" id="alert_bind_username">
+                        <option value="">Unlinked</option>
+                        {% for alert in active_alerts %}
+                            <option value="{{ alert.id }}" {% if prefilled_alert == alert.id|string %}selected{% endif %}>#{{ alert.id }} - {{ alert.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            
+            <button type="submit" style="width: 100%; margin-top: 20px; background: #00c8ff; color: #080d1a; font-weight: bold;">⚡ Launch Footprint Scan</button>
+        </form>
+    </div>
+
+    <!-- Email & Breach Investigation -->
+    <div class="panel tool-card">
+        <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h2 style="margin: 0; font-size: 18px;">Email & Breach Intelligence</h2>
+                <span class="tool-badge">GHunt, h8mail, holehe, email2phonenumber</span>
+            </div>
+            <p style="color: #cbd5e1; font-size: 13.5px; line-height: 1.5; margin-bottom: 20px;">
+                Performs deep email target audits, checks compromised data breaches, detects registered registries, and scrapes password reset digit patterns.
+            </p>
+        </div>
+        <form id="email_recon_form" method="POST" action="{{ url_for('osint.run_tool_route') }}" onsubmit="showLoader(document.getElementById('email_tool').options[document.getElementById('email_tool').selectedIndex].text)">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            
+            <label for="email_tool">Select Tool</label>
+            <select name="tool_name" id="email_tool" style="margin-bottom: 12px;">
+                <option value="GHunt" {% if prefilled_tool == 'GHunt' %}selected{% endif %}>GHunt (Google Profile Recon)</option>
+                <option value="h8mail" {% if prefilled_tool == 'h8mail' %}selected{% endif %}>h8mail (Breach Database Search)</option>
+                <option value="holehe" {% if prefilled_tool == 'holehe' %}selected{% endif %}>Holehe (Email Account Registry Audit)</option>
+                <option value="email2phonenumber" {% if prefilled_tool == 'email2phonenumber' %}selected{% endif %}>email2phonenumber (Scrape Reset Digits)</option>
+            </select>
+            
+            <label for="email_query">Suspect Email Address</label>
+            <input type="email" id="email_query" name="query" placeholder="e.g. target@gmail.com" required 
+                   value="{% if prefilled_tool in ['GHunt', 'h8mail', 'holehe', 'email2phonenumber'] %}{{ prefilled_target }}{% endif %}" style="background: #0b1020;">
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; margin-top: 15px;">
+                <div>
+                    <label for="case_bind_email">Link Case Portfolio</label>
+                    <select name="case_id" id="case_bind_email">
+                        <option value="">Unlinked Scan</option>
+                        {% for case in active_cases %}
+                            <option value="{{ case.id }}" {% if prefilled_case == case.id|string %}selected{% endif %}>#{{ case.id }} - {{ case.case_title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="alert_bind_email">Link Alert</label>
+                    <select name="alert_id" id="alert_bind_email">
+                        <option value="">Unlinked</option>
+                        {% for alert in active_alerts %}
+                            <option value="{{ alert.id }}" {% if prefilled_alert == alert.id|string %}selected{% endif %}>#{{ alert.id }} - {{ alert.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            
+            <button type="submit" style="width: 100%; margin-top: 20px; background: #8b5cf6; color: white;">🔑 Launch Email Recon</button>
+        </form>
+    </div>
+
+    <!-- Website Recon -->
+    <div class="panel tool-card">
+        <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h2 style="margin: 0; font-size: 18px;">Domain Infrastructure Recon</h2>
+                <span class="tool-badge">Photon, Sublist3r, cloud_enum, amass, theHarvester</span>
+            </div>
+            <p style="color: #cbd5e1; font-size: 13.5px; line-height: 1.5; margin-bottom: 20px;">
+                Discovers active subdomains, parses endpoints, crawls scripts files, checks open cloud buckets storage, and audits DNS records.
+            </p>
+        </div>
+        <form method="POST" action="{{ url_for('osint.run_tool_route') }}" onsubmit="showLoader(document.getElementById('web_tool').options[document.getElementById('web_tool').selectedIndex].text)">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="web_tool">Select Tool</label>
+            <select name="tool_name" id="web_tool" style="margin-bottom: 12px;">
+                <option value="Photon" {% if prefilled_tool == 'Photon' %}selected{% endif %}>Photon (Web Crawler & Endpoint Parser)</option>
+                <option value="Sublist3r" {% if prefilled_tool == 'Sublist3r' %}selected{% endif %}>Sublist3r (Subdomain Enumerator)</option>
+                <option value="cloud_enum" {% if prefilled_tool == 'cloud_enum' %}selected{% endif %}>cloud_enum (Storage Footprint Scanner)</option>
+                <option value="dnsdumpster" {% if prefilled_tool == 'dnsdumpster' %}selected{% endif %}>dnsdumpster (DNS Records Visualizer)</option>
+                <option value="massdns" {% if prefilled_tool == 'massdns' %}selected{% endif %}>massdns (High-speed Resolving Lookup)</option>
+                <option value="amass" {% if prefilled_tool == 'amass' %}selected{% endif %}>Amass (OWASP Attack Surface Mapping)</option>
+                <option value="theHarvester" {% if prefilled_tool == 'theHarvester' %}selected{% endif %}>theHarvester (DNS/Email Gathering)</option>
+            </select>
+            
+            <label for="web_query">Target Domain</label>
+            <input type="text" id="web_query" name="query" placeholder="e.g. suspect-forum.net" required 
+                   value="{% if prefilled_tool in ['Photon', 'Sublist3r', 'cloud_enum', 'dnsdumpster', 'massdns', 'amass', 'theHarvester'] %}{{ prefilled_target }}{% endif %}" style="background: #0b1020;">
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; margin-top: 15px;">
+                <div>
+                    <label for="case_bind_web">Link Case Portfolio</label>
+                    <select name="case_id" id="case_bind_web">
+                        <option value="">Unlinked Scan</option>
+                        {% for case in active_cases %}
+                            <option value="{{ case.id }}" {% if prefilled_case == case.id|string %}selected{% endif %}>#{{ case.id }} - {{ case.case_title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="alert_bind_web">Link Alert</label>
+                    <select name="alert_id" id="alert_bind_web">
+                        <option value="">Unlinked</option>
+                        {% for alert in active_alerts %}
+                            <option value="{{ alert.id }}" {% if prefilled_alert == alert.id|string %}selected{% endif %}>#{{ alert.id }} - {{ alert.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            
+            <button type="submit" style="width: 100%; margin-top: 20px; background: #10b981; color: white;">🌐 Launch Domain Audit</button>
+        </form>
+    </div>
+
+    <!-- CMS Detection -->
+    <div class="panel tool-card">
+        <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h2 style="margin: 0; font-size: 18px;">CMS Detective Scan</h2>
+                <span class="tool-badge">CMSeeK</span>
+            </div>
+            <p style="color: #cbd5e1; font-size: 13.5px; line-height: 1.5; margin-bottom: 20px;">
+                Audits target URL to identify if WordPress, Joomla, or Drupal is running. Enumerates versions, themes, and vulnerable plugins.
+            </p>
+        </div>
+        <form method="POST" action="{{ url_for('osint.run_tool_route') }}" onsubmit="showLoader('CMSeeK')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="tool_name" value="CMSeeK">
+            
+            <label for="cms_query">Target Website URL</label>
+            <input type="text" id="cms_query" name="query" placeholder="e.g. http://suspect-blog.com" required 
+                   value="{% if prefilled_tool == 'CMSeeK' %}{{ prefilled_target }}{% endif %}" style="background: #0b1020;">
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; margin-top: 15px;">
+                <div>
+                    <label for="case_bind_cms">Link Case Portfolio</label>
+                    <select name="case_id" id="case_bind_cms">
+                        <option value="">Unlinked Scan</option>
+                        {% for case in active_cases %}
+                            <option value="{{ case.id }}" {% if prefilled_case == case.id|string %}selected{% endif %}>#{{ case.id }} - {{ case.case_title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="alert_bind_cms">Link Alert</label>
+                    <select name="alert_id" id="alert_bind_cms">
+                        <option value="">Unlinked</option>
+                        {% for alert in active_alerts %}
+                            <option value="{{ alert.id }}" {% if prefilled_alert == alert.id|string %}selected{% endif %}>#{{ alert.id }} - {{ alert.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            
+            <button type="submit" style="width: 100%; margin-top: 20px; background: #3b82f6; color: white;">🔍 Detect CMS Platform</button>
+        </form>
+    </div>
+
+    <!-- Metadata Extraction & File Analysis -->
+    <div class="panel tool-card">
+        <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h2 style="margin: 0; font-size: 18px;">Metadata & File Forensic Audit</h2>
+                <span class="tool-badge">metagoofil, exiftool</span>
+            </div>
+            <p style="color: #cbd5e1; font-size: 13.5px; line-height: 1.5; margin-bottom: 20px;">
+                Downloads public documents from domain targets to extract author signatures, or parses camera model EXIF tags and GPS geotags from files.
+            </p>
+        </div>
+        <form method="POST" action="{{ url_for('osint.run_tool_route') }}" onsubmit="showLoader(document.getElementById('meta_tool').options[document.getElementById('meta_tool').selectedIndex].text)">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            
+            <label for="meta_tool">Select Tool</label>
+            <select name="tool_name" id="meta_tool" style="margin-bottom: 12px;">
+                <option value="metagoofil" {% if prefilled_tool == 'metagoofil' %}selected{% endif %}>Metagoofil (Document Metadata Harvester)</option>
+                <option value="exiftool" {% if prefilled_tool == 'exiftool' %}selected{% endif %}>ExifTool (Image Metadata & GPS Inspector)</option>
+            </select>
+            
+            <label for="meta_query">Target Domain / File Path / URL</label>
+            <input type="text" id="meta_query" name="query" placeholder="e.g. target-portal.org or /uploads/evidence.jpg" required 
+                   value="{% if prefilled_tool in ['metagoofil', 'exiftool'] %}{{ prefilled_target }}{% endif %}" style="background: #0b1020;">
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; margin-top: 15px;">
+                <div>
+                    <label for="case_bind_meta">Link Case Portfolio</label>
+                    <select name="case_id" id="case_bind_meta">
+                        <option value="">Unlinked Scan</option>
+                        {% for case in active_cases %}
+                            <option value="{{ case.id }}" {% if prefilled_case == case.id|string %}selected{% endif %}>#{{ case.id }} - {{ case.case_title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="alert_bind_meta">Link Alert</label>
+                    <select name="alert_id" id="alert_bind_meta">
+                        <option value="">Unlinked</option>
+                        {% for alert in active_alerts %}
+                            <option value="{{ alert.id }}" {% if prefilled_alert == alert.id|string %}selected{% endif %}>#{{ alert.id }} - {{ alert.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            
+            <button type="submit" style="width: 100%; margin-top: 20px; background: #eab308; color: #080d1a; font-weight: bold;">📁 Audit Files Metadata</button>
+        </form>
+    </div>
+
+    <!-- Git Exposure Check -->
+    <div class="panel tool-card">
+        <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h2 style="margin: 0; font-size: 18px;">Exposed Git Folder Dumper</h2>
+                <span class="tool-badge">git-dumper</span>
+            </div>
+            <p style="color: #cbd5e1; font-size: 13.5px; line-height: 1.5; margin-bottom: 20px;">
+                Checks targets for public access to the `.git/` directories, dumps objects registry, and attempts code base index recovery.
+            </p>
+        </div>
+        <form method="POST" action="{{ url_for('osint.run_tool_route') }}" onsubmit="showLoader('Git-Dumper')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="tool_name" value="git-dumper">
+            
+            <label for="git_query">Target Website URL</label>
+            <input type="text" id="git_query" name="query" placeholder="e.g. http://192.168.10.4/" required 
+                   value="{% if prefilled_tool == 'git-dumper' %}{{ prefilled_target }}{% endif %}" style="background: #0b1020;">
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; margin-top: 15px;">
+                <div>
+                    <label for="case_bind_git">Link Case Portfolio</label>
+                    <select name="case_id" id="case_bind_git">
+                        <option value="">Unlinked Scan</option>
+                        {% for case in active_cases %}
+                            <option value="{{ case.id }}" {% if prefilled_case == case.id|string %}selected{% endif %}>#{{ case.id }} - {{ case.case_title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="alert_bind_git">Link Alert</label>
+                    <select name="alert_id" id="alert_bind_git">
+                        <option value="">Unlinked</option>
+                        {% for alert in active_alerts %}
+                            <option value="{{ alert.id }}" {% if prefilled_alert == alert.id|string %}selected{% endif %}>#{{ alert.id }} - {{ alert.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            
+            <button type="submit" style="width: 100%; margin-top: 20px; background: #e11d48; color: white;">📦 Dump Repository Directory</button>
+        </form>
+    </div>
+
+    <!-- XSStrike -->
+    <div class="panel tool-card">
+        <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h2 style="margin: 0; font-size: 18px;">XSS Reflection Vulnerability Scanner</h2>
+                <span class="tool-badge">XSStrike</span>
+            </div>
+            <p style="color: #cbd5e1; font-size: 13.5px; line-height: 1.5; margin-bottom: 20px;">
+                Performs active audits on reflective inputs, parameter routing, and validates vectors to check for payload injection.
+            </p>
+        </div>
+        <form method="POST" action="{{ url_for('osint.run_tool_route') }}" onsubmit="showLoader('XSStrike')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="tool_name" value="XSStrike">
+            
+            <label for="xss_query">Target Website URL</label>
+            <input type="text" id="xss_query" name="query" placeholder="e.g. http://scam-site.net/search.php" required 
+                   value="{% if prefilled_tool == 'XSStrike' %}{{ prefilled_target }}{% endif %}" style="background: #0b1020;">
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; margin-top: 15px;">
+                <div>
+                    <label for="case_bind_xss">Link Case Portfolio</label>
+                    <select name="case_id" id="case_bind_xss">
+                        <option value="">Unlinked Scan</option>
+                        {% for case in active_cases %}
+                            <option value="{{ case.id }}" {% if prefilled_case == case.id|string %}selected{% endif %}>#{{ case.id }} - {{ case.case_title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="alert_bind_xss">Link Alert</label>
+                    <select name="alert_id" id="alert_bind_xss">
+                        <option value="">Unlinked</option>
+                        {% for alert in active_alerts %}
+                            <option value="{{ alert.id }}" {% if prefilled_alert == alert.id|string %}selected{% endif %}>#{{ alert.id }} - {{ alert.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            
+            <button type="submit" style="width: 100%; margin-top: 20px; background: #ea580c; color: white;">🎯 Scan Injection Vectors</button>
+        </form>
+    </div>
+
+</div>
+
+<!-- Loading overlay blocker -->
+<div id="loaderOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loaderText" class="loading-text">Running OSINT Script execution...</div>
+    <p style="color: #cbd5e1; font-size: 13px; margin-top: 10px; font-style: italic;">Enforcing validation guardrails, capturing shell standard streams...</p>
+</div>
+
+<script>
+    function showLoader(toolName) {
+        document.getElementById('loaderText').innerText = "Running " + toolName + " Scan...";
+        document.getElementById('loaderOverlay').style.display = 'flex';
+    }
+</script>
+{% endblock %}

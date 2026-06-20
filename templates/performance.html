@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Officer Performance Audits - SOCMINT Platform{% endblock %}
+
+{% block page_title %}🎯 Operator Performance Audits{% endblock %}
+{% block page_subtitle %}Analytical breakdown of officer assignments, casework resolutions, investigations, and intelligence reports.{% endblock %}
+
+{% block content %}
+<!-- Monthly Stats Banner Widgets -->
+<div class="panel">
+    <h2>Monthly Platform Operations Overview ({{ monthly_stats.active_month }})</h2>
+    <div class="cards" style="margin-bottom: 0;">
+        <div class="card" style="background: #0f172a;">
+            <h3>Alert Ingests Assigned</h3>
+            <h1>{{ monthly_stats.total_assigned_alerts }}</h1>
+            <p style="color: #64748b; font-size: 12px; margin-top: 4px;">Closed: {{ monthly_stats.total_closed_alerts }}</p>
+        </div>
+        <div class="card" style="background: #0f172a;">
+            <h3>Active Case Allocations</h3>
+            <h1>{{ monthly_stats.total_assigned_cases }}</h1>
+            <p style="color: #64748b; font-size: 12px; margin-top: 4px;">Resolved: {{ monthly_stats.total_closed_cases }}</p>
+        </div>
+        <div class="card" style="background: #0f172a;">
+            <h3>OSINT Lookups Complete</h3>
+            <h1>{{ monthly_stats.total_completed_investigations }}</h1>
+            <p style="color: #64748b; font-size: 12px; margin-top: 4px;">Targets scanned</p>
+        </div>
+        <div class="card" style="background: #0f172a;">
+            <h3>Intel Bulletins Compiled</h3>
+            <h1>{{ monthly_stats.total_submitted_reports }}</h1>
+            <p style="color: #64748b; font-size: 12px; margin-top: 4px;">Submitted for review</p>
+        </div>
+    </div>
+</div>
+
+<!-- Officer Leaderboard Table -->
+<div class="table-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+        <h2 style="margin-bottom: 0;">🏆 Officer Productivity Leaderboard</h2>
+        <span style="font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #00c8ff; background: rgba(0, 200, 255, 0.1); border: 1px solid rgba(0, 200, 255, 0.2); padding: 4px 10px; border-radius: 4px;">
+            SCORE FORMULA: CASE (15) + ALERT (5) + OSINT (10) + REPORT (15)
+        </span>
+    </div>
+    
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 80px; text-align: center;">Rank</th>
+                    <th>Officer Profile</th>
+                    <th style="text-align: center;">Alerts (Assigned / Closed)</th>
+                    <th style="text-align: center;">Cases (Assigned / Closed)</th>
+                    <th style="text-align: center;">Investigations Completed</th>
+                    <th style="text-align: center;">Briefings Submitted</th>
+                    <th style="text-align: right; padding-right: 24px;">Productivity Score</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if leaderboard %}
+                    {% for row in leaderboard %}
+                    <tr>
+                        <td style="text-align: center;">
+                            {% if loop.index == 1 %}
+                                <span style="font-size: 18px; color: #facc15;">🥇</span>
+                            {% elif loop.index == 2 %}
+                                <span style="font-size: 18px; color: #cbd5e1;">🥈</span>
+                            {% elif loop.index == 3 %}
+                                <span style="font-size: 18px; color: #b45309;">🥉</span>
+                            {% else %}
+                                <span style="font-family: 'Share Tech Mono', monospace; font-weight: bold; color: #94a3b8;">#{{ loop.index }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span style="font-size: 16px;">🕵️</span>
+                                <div>
+                                    <strong style="color: #ffffff;">{{ row.name }}</strong>
+                                    <div style="font-size: 11px; color: #64748b;">Special Agent Operator</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td style="text-align: center; font-family: 'Share Tech Mono', monospace;">
+                            <span style="color: #94a3b8;">{{ row.alerts_assigned }}</span> / <span style="color: #22c55e;">{{ row.alerts_closed }}</span>
+                        </td>
+                        <td style="text-align: center; font-family: 'Share Tech Mono', monospace;">
+                            <span style="color: #94a3b8;">{{ row.cases_assigned }}</span> / <span style="color: #22c55e;">{{ row.cases_closed }}</span>
+                        </td>
+                        <td style="text-align: center; font-family: 'Share Tech Mono', monospace; color: #00c8ff;">
+                            {{ row.investigations_completed }}
+                        </td>
+                        <td style="text-align: center; font-family: 'Share Tech Mono', monospace; color: #ec4899;">
+                            {{ row.reports_submitted }}
+                        </td>
+                        <td style="text-align: right; padding-right: 24px;">
+                            <div style="display: flex; align-items: center; justify-content: flex-end; gap: 12px;">
+                                <span style="font-family: 'Share Tech Mono', monospace; font-size: 16px; font-weight: 700; color: #00c8ff;">
+                                    {{ row.productivity }} pts
+                                </span>
+                                <!-- Small visual bar meter -->
+                                <div style="width: 80px; height: 6px; background: rgba(255, 255, 255, 0.05); border-radius: 3px; overflow: hidden;">
+                                    {% set pct = (row.productivity / 150 * 100) if row.productivity < 150 else 100 %}
+                                    <div style="width: {{ pct }}%; height: 100%; background: linear-gradient(90deg, #3b82f6, #00c8ff); border-radius: 3px;"></div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: #94a3b8; padding: 30px;">No officer statistics available. Create user accounts and close assignments to log points.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

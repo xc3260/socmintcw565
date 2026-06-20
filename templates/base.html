@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SOCMINT Ops Platform{% endblock %}</title>
+    <!-- Google Font & Tech Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+        const savedTheme = localStorage.getItem("theme") || "dark";
+        document.documentElement.setAttribute("data-theme", savedTheme);
+    </script>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+    <!-- Main Navigation Sidebar -->
+    <div class="sidebar">
+        <div class="logo">
+            <span style="color: #00c8ff;">🛡️</span> SOCMINT
+        </div>
+        
+        <!-- Global Entity Search -->
+        <div class="sidebar-search" style="margin-bottom: 25px; padding: 0 10px;">
+            <form action="{{ url_for('dashboard.global_search') }}" method="GET" style="display: flex; gap: 8px;">
+                <input type="text" name="query" placeholder="Global search..." required 
+                       style="padding: 8px 12px; font-size: 13px; border-radius: 6px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--text-title); width: 100%;">
+                <button type="submit" style="padding: 0 12px; font-size: 13px; border-radius: 6px; background: var(--accent-gradient); color: #080d1a; border: none; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; height: 35px; width: 35px; box-shadow: none;">
+                    🔍
+                </button>
+            </form>
+        </div>
+        
+        <div class="nav-links">
+            <div class="nav-section-title">Operations Console</div>
+            
+            <a class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}" href="{{ url_for('dashboard.dashboard') }}">
+                <span class="icon">📊</span> Console Dashboard
+            </a>
+            
+            <a class="nav-link {% if request.endpoint.startswith('alerts.') %}active{% endif %}" href="{{ url_for('alerts.alerts') }}">
+                <span class="icon">🚨</span> Alerts Queue
+            </a>
+            
+            <a class="nav-link {% if request.endpoint.startswith('cases.') %}active{% endif %}" href="{{ url_for('cases.cases') }}">
+                <span class="icon">📂</span> Cases Manager
+            </a>
+            
+            <a class="nav-link {% if request.endpoint.startswith('investigation.') %}active{% endif %}" href="{{ url_for('investigation.investigation') }}">
+                <span class="icon">🔍</span> OSINT Workspace
+            </a>
+            
+            <a class="nav-link {% if request.endpoint.startswith('osint.') %}active{% endif %}" href="{{ url_for('osint.workspace') }}">
+                <span class="icon">🛠️</span> OSINT Tools
+            </a>
+            
+            <a class="nav-link {% if request.endpoint.startswith('youtube.') %}active{% endif %}" href="{{ url_for('youtube.search_cockpit') }}">
+                <span class="icon">📹</span> YouTube Intel
+            </a>
+            
+            <a class="nav-link {% if request.endpoint == 'dashboard.watchlist' %}active{% endif %}" href="{{ url_for('dashboard.watchlist') }}">
+                <span class="icon">👁️</span> Entity Watchlist
+            </a>
+            
+            <a class="nav-link {% if request.endpoint == 'analytics.analytics' %}active{% endif %}" href="{{ url_for('analytics.analytics') }}">
+                <span class="icon">📈</span> Intel Analytics
+            </a>
+            
+            <a class="nav-link {% if request.endpoint.startswith('reports.') %}active{% endif %}" href="{{ url_for('reports.reports') }}">
+                <span class="icon">📑</span> Briefing Reports
+            </a>
+
+            <a class="nav-link {% if request.endpoint.startswith('indicators.') %}active{% endif %}" href="{{ url_for('indicators.list_indicators') }}">
+                <span class="icon">🛡️</span> Threat Indicators
+            </a>
+
+            <a class="nav-link {% if request.endpoint.startswith('feeds.') %}active{% endif %}" href="{{ url_for('feeds.list_feeds') }}">
+                <span class="icon">📡</span> Threat Feeds
+            </a>
+            
+            <a class="nav-link {% if request.endpoint == 'analytics.performance' %}active{% endif %}" href="{{ url_for('analytics.performance') }}">
+                <span class="icon">🎯</span> Officer Audits
+            </a>
+
+            {% if current_user and current_user.role == 'admin' %}
+            <div class="nav-section-title">Administration</div>
+            <a class="nav-link {% if request.endpoint == 'admin.admin' %}active{% endif %}" href="{{ url_for('admin.admin') }}">
+                <span class="icon">🔑</span> Command Center
+            </a>
+            <a class="nav-link {% if request.endpoint == 'admin.audit_logs' %}active{% endif %}" href="{{ url_for('admin.audit_logs') }}">
+                <span class="icon">📝</span> Audit Activity Logs
+            </a>
+            {% endif %}
+
+            <a class="nav-link logout" href="{{ url_for('auth.logout') }}" style="margin-top: 30px;">
+                <span class="icon">🚪</span> Terminate Session
+            </a>
+        </div>
+    </div>
+
+    <!-- Main Workspace Area -->
+    <div class="main">
+        <!-- Top Workspace Bar -->
+        <div class="topbar">
+            <div>
+                <h1>{% block page_title %}SOCMINT Dashboard{% endblock %}</h1>
+                <p style="color: #94a3b8; font-size: 14px; margin-top: 4px;">
+                    {% block page_subtitle %}National Cyber Awareness & Intelligence Dashboard{% endblock %}
+                </p>
+            </div>
+            
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <!-- Notifications Bell Icon Dropdown -->
+                {% if current_user and current_user.is_authenticated %}
+                <div class="notification-container" style="position: relative;">
+                    <button id="notifBell" class="notif-bell-btn" style="background: #16213e; border: 1px solid rgba(255,255,255,0.06); color: white; padding: 10px; border-radius: 8px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: none; transform: none; min-width: 44px; height: 40px; transition: all 0.2s ease;">
+                        🔔
+                        {% if unread_notifications_count > 0 %}
+                            <span class="notif-badge" style="background: #ef4444; color: white; border-radius: 50%; font-size: 10px; font-weight: bold; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; font-family: 'Share Tech Mono', monospace;">
+                                {{ unread_notifications_count }}
+                            </span>
+                        {% endif %}
+                    </button>
+                    
+                    <!-- Dropdown Pane -->
+                    <div id="notifDropdown" class="notif-dropdown-pane" style="display: none; position: absolute; right: 0; top: 50px; width: 320px; background: #16213e; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 1000; padding: 15px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 8px; margin-bottom: 10px;">
+                            <strong style="color: white; font-size: 14px;">Notifications ({{ unread_notifications_count }})</strong>
+                            {% if unread_notifications_count > 0 %}
+                            <form method="POST" action="{{ url_for('dashboard.read_all_notifications') }}" style="margin: 0; display: inline-block;">
+                                <button type="submit" style="background: transparent; color: #00c8ff; border: none; font-size: 11px; cursor: pointer; font-weight: bold; padding: 0; transform: none; box-shadow: none; width: auto; height: auto;">Dismiss All</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                        <div style="max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;">
+                            {% if unread_notifications %}
+                                {% for notif in unread_notifications %}
+                                <div style="padding: 10px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04); border-radius: 6px; font-size: 12px; line-height: 1.4; text-align: left;">
+                                    <p style="color: #cbd5e1; margin: 0;">{{ notif.message }}</p>
+                                    <span style="color: #64748b; font-size: 10px; font-family: 'Share Tech Mono', monospace; display: block; margin-top: 4px;">{{ notif.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <p style="color: #64748b; text-align: center; font-style: italic; font-size: 12px; margin: 15px 0;">No new notifications</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Theme Switcher Button -->
+                <button id="themeToggle" class="theme-toggle-btn" title="Toggle Light / Dark Theme">
+                    🌓
+                </button>
+
+                <!-- User profile box -->
+                <div class="user-box">
+                    <span class="badge-role" style="background: rgba(0, 200, 255, 0.1); border: 1px solid rgba(0, 200, 255, 0.2); color: #00c8ff; padding: 4px 8px; border-radius: 4px; font-family: 'Share Tech Mono', monospace; font-size: 12px; margin-right: 10px;">
+                        {{ current_user.role | upper }}
+                    </span>
+                    <span style="font-weight: 600;">🕵️ Operator: {{ current_user.username }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- System Alerts Banner (Flash Messages) -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash-alert alert-{{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Child Page Injection -->
+        {% block content %}{% endblock %}
+    </div>
+
+    {% block extra_scripts %}{% endblock %}
+    <script>
+        const bell = document.getElementById("notifBell");
+        const dropdown = document.getElementById("notifDropdown");
+        if (bell && dropdown) {
+            bell.addEventListener("click", function (e) {
+                e.stopPropagation();
+                dropdown.style.display = dropdown.style.display === "none" ? "block" : "none";
+            });
+            document.addEventListener("click", function () {
+                dropdown.style.display = "none";
+            });
+            dropdown.style.display = "none"; // Ensure starting closed state
+        }
+
+        // Auto-inject CSRF token into all POST forms
+        document.addEventListener("DOMContentLoaded", function() {
+            const csrfToken = "{{ csrf_token() }}";
+            document.querySelectorAll("form").forEach(form => {
+                if (form.method.toUpperCase() === "POST") {
+                    if (!form.querySelector('input[name="csrf_token"]')) {
+                        const input = document.createElement("input");
+                        input.type = "hidden";
+                        input.name = "csrf_token";
+                        input.value = csrfToken;
+                        form.appendChild(input);
+                    }
+                }
+            });
+        });
+
+        // Theme Toggle Logic
+        const themeToggleBtn = document.getElementById("themeToggle");
+        if (themeToggleBtn) {
+            themeToggleBtn.addEventListener("click", function() {
+                const currentTheme = document.documentElement.getAttribute("data-theme") || "dark";
+                const newTheme = currentTheme === "dark" ? "light" : "dark";
+                document.documentElement.setAttribute("data-theme", newTheme);
+                localStorage.setItem("theme", newTheme);
+            });
+        }
+    </script>
+</body>
+</html>

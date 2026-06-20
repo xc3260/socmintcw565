@@ -1,0 +1,518 @@
+{% extends "base.html" %}
+
+{% block title %}YouTube Analysis Snapshot #{{ record.id }} - SOCMINT Platform{% endblock %}
+
+{% block extra_head %}
+<style>
+    .result-grid {
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: 25px;
+        margin-bottom: 30px;
+    }
+    .badge-youtube {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 11px;
+        background: rgba(239, 68, 68, 0.1);
+        color: #ef4444;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-weight: bold;
+        text-transform: uppercase;
+        border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+    .badge-channel {
+        font-family: 'Share Tech Mono', monospace;
+        font-size: 11px;
+        background: rgba(59, 130, 246, 0.1);
+        color: #3b82f6;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-weight: bold;
+        text-transform: uppercase;
+        border: 1px solid rgba(59, 130, 246, 0.2);
+    }
+    .thumbnail-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 15px;
+        margin-top: 15px;
+    }
+    .thumbnail-card {
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        border-radius: 8px;
+        padding: 10px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        transition: all 0.2s ease;
+    }
+    .thumbnail-card:hover {
+        border-color: rgba(239, 68, 68, 0.3);
+    }
+    .thumbnail-card img {
+        width: 100%;
+        border-radius: 4px;
+        margin-bottom: 8px;
+    }
+    .pre-wrap-desc {
+        background: #0b1020;
+        border: 1px solid rgba(255,255,255,0.06);
+        border-radius: 8px;
+        padding: 12px;
+        font-size: 13.5px;
+        line-height: 1.6;
+        color: #a7f3d0;
+        max-height: 250px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+    }
+    .summary-box {
+        background: rgba(239, 68, 68, 0.05);
+        border: 1px dashed rgba(239, 68, 68, 0.3);
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 20px;
+        line-height: 1.6;
+        font-size: 14px;
+        color: #ff8585;
+    }
+    .summary-box-clean {
+        background: rgba(16, 185, 129, 0.05);
+        border: 1px dashed rgba(16, 185, 129, 0.3);
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 20px;
+        line-height: 1.6;
+        font-size: 14px;
+        color: #a7f3d0;
+    }
+</style>
+{% endblock %}
+
+{% block page_title %}📹 YouTube Metadata Record #{{ record.id }}{% endblock %}
+{% block page_subtitle %}Review captured digital snapshot, inspect media details, gather case evidence, and file forensic notes.{% endblock %}
+
+{% block content %}
+<!-- Top Action Links -->
+<div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <div style="display: flex; gap: 10px;">
+        <a href="{{ url_for('youtube.search_cockpit') }}">← Back to Cockpit</a>
+        <span style="color: rgba(255,255,255,0.15);">|</span>
+        <a href="{{ url_for('youtube.history') }}">📜 View Audit Logs History</a>
+    </div>
+    
+    <div style="display: flex; gap: 10px;">
+        <button onclick="copySummary()" class="btn-assign" style="padding: 10px 15px; border-radius: 6px; border: none; font-size: 13.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+            📋 Copy Intel Summary
+        </button>
+    </div>
+</div>
+
+<div class="result-grid">
+    <!-- Left Column: Specs & Binds -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- Snapshot Specifications -->
+        <div class="panel" style="margin: 0; display: flex; flex-direction: column; gap: 15px;">
+            <h2 style="border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px; margin-bottom: 5px;">Snapshot Specs</h2>
+            
+            <div>
+                <span style="color: #94a3b8; font-size: 11px; text-transform: uppercase; font-weight: bold; display: block;">Search Query Target</span>
+                <strong style="color: white; font-size: 14px; word-break: break-all;">{{ record.query }}</strong>
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 11px; text-transform: uppercase; font-weight: bold; display: block;">Analysis Category</span>
+                {% if record.analysis_type == 'video' %}
+                    <span class="badge-youtube">Video Analysis</span>
+                {% else %}
+                    <span class="badge-channel">Channel Intelligence</span>
+                {% endif %}
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 11px; text-transform: uppercase; font-weight: bold; display: block;">Collected By</span>
+                <span style="color: white; font-size: 14px;">🕵️ {{ record.investigator }}</span>
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 11px; text-transform: uppercase; font-weight: bold; display: block;">Lookup Timestamp</span>
+                <span style="color: white; font-size: 13px; font-family: 'Share Tech Mono', monospace;">{{ record.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+            </div>
+        </div>
+
+        <!-- Case Linking Portfolio Bind -->
+        <div class="panel" style="margin: 0; display: flex; flex-direction: column; gap: 15px;">
+            <h2>Linked Case / Alert Portfolios</h2>
+            
+            <div>
+                <span style="color: #94a3b8; font-size: 11px; text-transform: uppercase; font-weight: bold; display: block; margin-bottom: 5px;">Linked Case File</span>
+                {% if record.case_id %}
+                    <a href="{{ url_for('cases.case_details', case_id=record.case_id) }}" style="color: #8b5cf6; font-weight: bold; text-decoration: underline; font-size: 14px;">
+                        📂 Case #{{ record.case_id }} - {{ record.case.case_title }}
+                    </a>
+                {% else %}
+                    <span style="color: #94a3b8; font-style: italic; font-size: 13px;">No linked Case file.</span>
+                {% endif %}
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 11px; text-transform: uppercase; font-weight: bold; display: block; margin-bottom: 5px;">Linked Threat Signal</span>
+                {% if record.alert_id %}
+                    <a href="{{ url_for('alerts.alert_details', alert_id=record.alert_id) }}" style="color: #00c8ff; font-weight: bold; text-decoration: underline; font-size: 14px;">
+                        🚨 Alert #{{ record.alert_id }} ({{ record.alert.platform }})
+                    </a>
+                {% else %}
+                    <span style="color: #94a3b8; font-style: italic; font-size: 13px;">No linked Alert signal.</span>
+                {% endif %}
+            </div>
+
+            {% if not record.case_id or not record.alert_id %}
+            <hr style="border-color: rgba(255,255,255,0.06); margin: 5px 0;">
+            <h2>Contextual Attachment Bind</h2>
+            <form method="POST" action="{{ url_for('youtube.attach_record', analysis_id=record.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if not record.case_id %}
+                    <label for="case_id">Attach to Case File</label>
+                    <select name="case_id" id="case_id" style="margin-bottom: 10px;">
+                        <option value="">Select Case...</option>
+                        {% for c in cases %}
+                            <option value="{{ c.id }}">#{{ c.id }} - {{ c.case_title }}</option>
+                        {% endfor %}
+                    </select>
+                {% endif %}
+                
+                {% if not record.alert_id %}
+                    <label for="alert_id">Attach to Alert Signal</label>
+                    <select name="alert_id" id="alert_id" style="margin-bottom: 10px;">
+                        <option value="">Select Alert...</option>
+                        {% for a in alerts %}
+                            <option value="{{ a.id }}">#{{ a.id }} - {{ a.alert_type }} ({{ a.username }})</option>
+                        {% endfor %}
+                    </select>
+                {% endif %}
+                <button type="submit" style="width: 100%; margin-top: 10px; background: #3b82f6; color: white;">➕ Link Snapshot</button>
+            </form>
+            {% endif %}
+        </div>
+
+        <!-- Investigator Forensic Notes -->
+        <div class="panel" style="margin: 0;">
+            <h2>Investigator Case Remarks</h2>
+            <form method="POST" action="{{ url_for('youtube.update_notes', analysis_id=record.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label for="analyst_notes">Forensic Logs & Remarks</label>
+                <textarea id="analyst_notes" name="analyst_notes" rows="6" placeholder="Document suspicious keywords, verified wallet IDs, and links matches discovered during review..." style="background: #0b1020; margin-bottom: 10px; width: 100%; border-radius: 6px; padding: 10px; color: white;">{{ record.analyst_notes or '' }}</textarea>
+                <button type="submit" style="width: 100%;">💾 Save Forensic Remarks</button>
+            </form>
+        </div>
+
+        <!-- Danger Zone -->
+        <div class="panel" style="margin: 0; border: 1px solid rgba(239, 68, 68, 0.2);">
+            <h2 style="color: #ef4444;">Danger Zone</h2>
+            <p style="font-size: 12px; color: #cbd5e1; margin-bottom: 15px;">
+                Archiving or deleting this snapshot will remove it from the historical log database registry.
+            </p>
+            <form method="POST" action="{{ url_for('youtube.delete_analysis', analysis_id=record.id) }}" onsubmit="return confirm('Are you sure you want to permanently delete this YouTube Intelligence record?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" style="width: 100%; background: rgba(239,68,68,0.1); border: 1px solid #ef4444; color: #ef4444;">
+                    🗑️ Permanently Delete Record
+                </button>
+            </form>
+        </div>
+
+    </div>
+
+    <!-- Right Column: Results & Media -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- Summary Alert Box -->
+        <div class="panel" style="margin: 0;">
+            <h2>Automatic Analyst Intelligence Summary</h2>
+            <div id="intelSummary" class="{% if 'high-risk' in record.summary.lower() or 'scam' in record.summary.lower() %}summary-box{% else %}summary-box-clean{% endif %}">
+                {% if 'high-risk' in record.summary.lower() or 'scam' in record.summary.lower() %}
+                    <strong>⚠️ HIGH RISK ALERT:</strong>
+                {% else %}
+                    <strong>🛡️ CLEAN SIGNAL BRIEF:</strong>
+                {% endif %}
+                {{ record.summary }}
+            </div>
+        </div>
+
+        <!-- Core Parsed Data Sheet -->
+        <div class="panel" style="margin: 0;">
+            <h2>Metadata Details Sheet</h2>
+            
+            {% if record.analysis_type == 'video' %}
+                <!-- VIDEO DETAILS -->
+                <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 15px;">
+                    <div style="border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 12px;">
+                        <span style="color: #cbd5e1; font-size: 12px; display: block;">Video Title</span>
+                        <strong style="color: white; font-size: 18px;">{{ parsed.title }}</strong>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div>
+                            <span style="color: #cbd5e1; font-size: 12px; display: block;">Channel Name</span>
+                            <strong>
+                                <a href="{{ parsed.channel_url }}" target="_blank" style="color: #00c8ff; text-decoration: underline;">
+                                    {{ parsed.channel_title }}
+                                </a>
+                            </strong>
+                        </div>
+                        <div>
+                            <span style="color: #cbd5e1; font-size: 12px; display: block;">Video Link</span>
+                            <strong>
+                                <a href="{{ parsed.video_url }}" target="_blank" style="color: #00c8ff; text-decoration: underline;">
+                                    watch?v={{ parsed.video_id }}
+                                </a>
+                            </strong>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; border-top: 1px solid rgba(255,255,255,0.05); border-bottom: 1px solid rgba(255,255,255,0.05); padding: 12px 0;">
+                        <div>
+                            <span style="color: #94a3b8; font-size: 11px;">Views</span>
+                            <span style="display: block; font-family: 'Share Tech Mono', monospace; font-size: 15px; font-weight: bold;">{{ parsed.view_count | numberFormat if parsed.view_count else '--' }}</span>
+                        </div>
+                        <div>
+                            <span style="color: #94a3b8; font-size: 11px;">Likes</span>
+                            <span style="display: block; font-family: 'Share Tech Mono', monospace; font-size: 15px; font-weight: bold;">{{ parsed.like_count | numberFormat if parsed.like_count else '--' }}</span>
+                        </div>
+                        <div>
+                            <span style="color: #94a3b8; font-size: 11px;">Comments</span>
+                            <span style="display: block; font-family: 'Share Tech Mono', monospace; font-size: 15px; font-weight: bold;">{{ parsed.comment_count | numberFormat if parsed.comment_count else '--' }}</span>
+                        </div>
+                        <div>
+                            <span style="color: #94a3b8; font-size: 11px;">Duration</span>
+                            <span style="display: block; font-family: 'Share Tech Mono', monospace; font-size: 15px; font-weight: bold; color: #00c8ff;">{{ parsed.duration }}</span>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                        <div>
+                            <span style="color: #94a3b8; font-size: 11px;">Category</span>
+                            <span style="display: block; font-weight: 500;">{{ parsed.category }}</span>
+                        </div>
+                        <div>
+                            <span style="color: #94a3b8; font-size: 11px;">Live Status</span>
+                            <span style="display: block; font-weight: 500; text-transform: uppercase;">
+                                {% if parsed.live_status == 'live' %}
+                                    <span style="color: #ef4444; font-weight: bold;">🔴 LIVE NOW</span>
+                                {% else %}
+                                    {{ parsed.live_status }}
+                                {% endif %}
+                            </span>
+                        </div>
+                        <div>
+                            <span style="color: #94a3b8; font-size: 11px;">Captions</span>
+                            <span style="display: block; font-weight: 500;">{{ 'Available' if parsed.caption_available else 'Not Detected' }}</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span style="color: #cbd5e1; font-size: 12px; display: block; margin-bottom: 5px;">Video Description</span>
+                        <div class="pre-wrap-desc">{{ parsed.description }}</div>
+                    </div>
+
+                    {% if parsed.tags %}
+                    <div>
+                        <span style="color: #cbd5e1; font-size: 12px; display: block; margin-bottom: 5px;">Meta Tags</span>
+                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                            {% for tag in parsed.tags %}
+                                <span style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); font-size: 11px; padding: 2px 6px; border-radius: 4px; color: #cbd5e1;">#{{ tag }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+
+            {% else %}
+                <!-- CHANNEL DETAILS -->
+                <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 15px;">
+                    <!-- Banner -->
+                    {% if parsed.banner_url %}
+                    <div style="width: 100%; border-radius: 8px; overflow: hidden; max-height: 120px; border: 1px solid rgba(255,255,255,0.05);">
+                        <img src="{{ parsed.banner_url }}" alt="Channel Banner" style="width: 100%; object-fit: cover;">
+                    </div>
+                    {% endif %}
+
+                    <!-- Channel Info header -->
+                    <div style="display: flex; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px;">
+                        {% if parsed.avatar_url %}
+                        <div style="width: 70px; height: 70px; border-radius: 50%; overflow: hidden; border: 2px solid #3b82f6; flex-shrink: 0;">
+                            <img src="{{ parsed.avatar_url }}" alt="Channel Avatar" style="width: 100%; height: 100%; object-fit: cover;">
+                        </div>
+                        {% endif %}
+                        <div>
+                            <strong style="color: white; font-size: 20px;">
+                                {{ parsed.title }}
+                                {% if parsed.verified %}
+                                    <span style="color: #3b82f6; font-size: 14px; margin-left: 5px;" title="Verified Channel">✔️</span>
+                                {% endif %}
+                            </strong>
+                            <span style="display: block; color: #3b82f6; font-family: 'Share Tech Mono', monospace; font-size: 13.5px;">{{ parsed.custom_url }}</span>
+                            <span style="color: #cbd5e1; font-size: 12px; display: block; margin-top: 4px;">ID: <code>{{ parsed.channel_id }}</code></span>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                        <div>
+                            <span style="color: #94a3b8; font-size: 11px;">Subscribers</span>
+                            <span style="display: block; font-family: 'Share Tech Mono', monospace; font-size: 15px; font-weight: bold;">{{ parsed.subscriber_count | numberFormat if parsed.subscriber_count else '--' }}</span>
+                        </div>
+                        <div>
+                            <span style="color: #94a3b8; font-size: 11px;">Videos</span>
+                            <span style="display: block; font-family: 'Share Tech Mono', monospace; font-size: 15px; font-weight: bold;">{{ parsed.video_count }}</span>
+                        </div>
+                        <div>
+                            <span style="color: #94a3b8; font-size: 11px;">Country</span>
+                            <span style="display: block; font-size: 14px; font-weight: bold;">{{ parsed.country or 'N/A' }}</span>
+                        </div>
+                        <div>
+                            <span style="color: #94a3b8; font-size: 11px;">Created Date</span>
+                            <span style="display: block; font-family: 'Share Tech Mono', monospace; font-size: 13px;">{{ parsed.published_at[:10] }}</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span style="color: #cbd5e1; font-size: 12px; display: block; margin-bottom: 5px;">Channel Description</span>
+                        <div class="pre-wrap-desc">{{ parsed.description }}</div>
+                    </div>
+
+                    {% if parsed.links %}
+                    <div>
+                        <span style="color: #cbd5e1; font-size: 12px; display: block; margin-bottom: 5px;">Associated Links</span>
+                        <ul style="margin: 0; padding-left: 20px; color: #a7f3d0; font-size: 13px; display: flex; flex-direction: column; gap: 5px;">
+                            {% for link in parsed.links %}
+                                <li>
+                                    <strong>{{ link.title }}:</strong> 
+                                    <a href="{{ link.url }}" target="_blank" style="color: #00c8ff; text-decoration: underline;">{{ link.url }}</a>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    <!-- Recent uploads table -->
+                    <div style="margin-top: 10px;">
+                        <span style="color: #cbd5e1; font-size: 12px; display: block; margin-bottom: 8px;">Recent Channel Uploads</span>
+                        <div class="table-wrapper" style="max-height: 200px; overflow-y: auto;">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Video Title</th>
+                                        <th>Upload Date</th>
+                                        <th>Views</th>
+                                        <th>Recon link</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for vid in parsed.recent_uploads %}
+                                    <tr>
+                                        <td><strong>{{ vid.title }}</strong></td>
+                                        <td style="font-family: 'Share Tech Mono', monospace; font-size: 11px;">{{ vid.published_at[:10] }}</td>
+                                        <td style="font-family: 'Share Tech Mono', monospace; font-size: 12px;">{{ vid.view_count }}</td>
+                                        <td>
+                                            <a href="{{ url_for('youtube.search_cockpit') }}?query={{ vid.video_id }}" style="color: #00c8ff; text-decoration: underline; font-size: 11px;">
+                                                Analyze ID
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Thumbnail Preservation Cards -->
+        {% if record.analysis_type == 'video' and parsed.thumbnails %}
+        <div class="panel" style="margin: 0;">
+            <h2>Thumbnail Preserver & Investigations</h2>
+            <p style="color: #94a3b8; font-size: 13px; margin-top: 4px;">
+                Download or link standard thumbnail captures directly to the Case Evidence collection folder as proof assets.
+            </p>
+            <div class="thumbnail-grid">
+                {% for res, url in parsed.thumbnails.items() %}
+                <div class="thumbnail-card">
+                    <div>
+                        <strong style="color: #00c8ff; font-family: 'Share Tech Mono', monospace; font-size: 11px; text-transform: uppercase; display: block; margin-bottom: 5px;">{{ res }}</strong>
+                        <img src="{{ url }}" alt="Resolution: {{ res }}">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 5px;">
+                        <button onclick="copyText('{{ url }}')" style="padding: 4px; font-size: 11px; width: 100%;">🔗 Copy Link</button>
+                        <a href="{{ url }}" target="_blank" class="btn-view" style="padding: 4px; font-size: 11px; display: block; text-align: center; text-decoration: none; border-radius: 4px;">
+                            👁️ Open URL
+                        </a>
+                        {% if record.case_id %}
+                            <form method="POST" action="{{ url_for('cases.add_evidence', case_id=record.case_id) }}" style="margin: 0;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="title" value="YouTube Video Thumbnail ({{ res }} resolution)">
+                                <input type="hidden" name="description" value="{{ url }}">
+                                <input type="hidden" name="evidence_type" value="Link">
+                                <input type="hidden" name="tags" value="youtube, thumbnail, forensic, metadata">
+                                <input type="hidden" name="associated_entity" value="{{ parsed.video_id }}">
+                                <input type="hidden" name="annotation" value="Forensic thumbnail preview ({{ res }} resolution) harvested from video title: {{ parsed.title }}">
+                                <button type="submit" style="padding: 4px; font-size: 11px; width: 100%; background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.3); color: #c084fc;">
+                                    📁 Save as Evidence
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Collapsible JSON Viewer -->
+        <div class="panel" style="margin: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="toggleJSON()">
+                <h2 style="margin: 0;">Raw API JSON Metadata Snapshot</h2>
+                <span id="jsonToggleIndicator" style="font-family: 'Share Tech Mono', monospace; color: #00c8ff;">[+] Expand Viewer</span>
+            </div>
+            <div id="rawJsonBlock" style="display: none; margin-top: 15px;">
+                <div style="background: #050811; border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 12px; max-height: 400px; overflow: auto;">
+                    <pre style="margin: 0; font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #a7f3d0; line-height: 1.5;">{{ record.parsed_metadata | json_loads | tojson(indent=4) }}</pre>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    function copySummary() {
+        const text = document.getElementById('intelSummary').innerText;
+        navigator.clipboard.writeText(text).then(function() {
+            alert('Summary copied successfully.');
+        }, function(err) {
+            console.error('Could not copy text: ', err);
+        });
+    }
+
+    function copyText(val) {
+        navigator.clipboard.writeText(val).then(function() {
+            alert('Link copied to clipboard.');
+        });
+    }
+
+    function toggleJSON() {
+        const block = document.getElementById('rawJsonBlock');
+        const indicator = document.getElementById('jsonToggleIndicator');
+        if (block.style.display === 'none') {
+            block.style.display = 'block';
+            indicator.innerText = '[-] Collapse Viewer';
+        } else {
+            block.style.display = 'none';
+            indicator.innerText = '[+] Expand Viewer';
+        }
+    }
+</script>
+{% endblock %}

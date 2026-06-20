@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block title %}OSINT Workspace - SOCMINT Platform{% endblock %}
+
+{% block page_title %}🔍 OSINT Investigation Workspace{% endblock %}
+{% block page_subtitle %}Map digital footprints, execute passive OSINT lookups, and audit target profiles records.{% endblock %}
+
+{% block content %}
+<!-- Active/Completed queues grid -->
+<div class="split-grid">
+    
+    <!-- Launch Investigation Form Panel -->
+    <div class="panel" style="margin: 0; align-self: start;">
+        <h2>Launch OSINT Scanner</h2>
+        <form method="POST" action="{{ url_for('investigation.create_investigation') }}">
+            <label for="target">Target Search Query</label>
+            <input type="text" id="target" name="target" placeholder="e.g. suspect_user, domain.com" required style="background: #0b1020;">
+            
+            <label for="target_type">OSINT Target Category</label>
+            <select name="target_type" id="target_type">
+                <option value="Username">Username Handles Scan</option>
+                <option value="Email">Email Combo Search</option>
+                <option value="Domain">Domain Port Map</option>
+                <option value="Social Media">Social Media Footprints</option>
+            </select>
+            
+            <label for="priority">Priority Tier</label>
+            <select name="priority" id="priority">
+                <option value="Low">Low</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="High">High</option>
+                <option value="Critical">Critical</option>
+            </select>
+
+            <label for="assigned_officer">Assigned Lead</label>
+            <select id="assigned_officer" name="assigned_officer" {% if current_user.role != 'admin' %}disabled{% endif %}>
+                {% for off in officers %}
+                    <option value="{{ off.username }}" {% if current_user.username == off.username %}selected{% endif %}>
+                        🕵️ {{ off.username }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <label for="alert_id">Link Related Alert (Optional)</label>
+            <select id="alert_id" name="alert_id">
+                <option value="">No Related Alert</option>
+                {% for alert in alerts %}
+                    <option value="{{ alert.id }}">#{{ alert.id }} - {{ alert.alert_type }} ({{ alert.username }})</option>
+                {% endfor %}
+            </select>
+
+            <label for="case_id">Link Related Case (Required)</label>
+            <select id="case_id" name="case_id" required>
+                <option value="">Select Case...</option>
+                {% for case in cases %}
+                    <option value="{{ case.id }}">#{{ case.id }} - {{ case.case_title }}</option>
+                {% endfor %}
+            </select>
+
+            <button type="submit" style="width: 100%; margin-top: 20px;">⚡ Launch Scan Node</button>
+        </form>
+    </div>
+
+    <!-- Right: Queue & History logs -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- Scanners Live Console stream box -->
+        <div class="panel" style="margin: 0;">
+            <h2>OSINT Live Scanners Stream Console</h2>
+            <div class="results-box" style="min-height: 200px;">
+                {% if results and results.sherlock %}
+                <pre style="margin: 0; color: #a7f3d0; white-space: pre-wrap; word-wrap: break-word; font-family: 'Share Tech Mono', monospace; font-size: 13px; line-height: 1.5;">{{ results.sherlock }}</pre>
+                {% else %}
+                <span style="color: #94a3b8; font-style: italic; font-size: 14px;">Awaiting target query initialization. Select investigation type, input target query, and click "Launch Scan Node" to run passive scanning hooks...</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Investigations Queue table (Pending/Active) -->
+        <div class="table-card" style="margin: 0;">
+            <h2>Active Scans Queue</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Scan Ref</th>
+                            <th>Target Query</th>
+                            <th>Scan Type</th>
+                            <th>Lead Officer</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Operations</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if queue %}
+                            {% for item in queue %}
+                            <tr>
+                                <td><span style="font-family: 'Share Tech Mono', monospace; color: #00c8ff;">OSINT-#{{ item.id }}</span></td>
+                                <td><strong>{{ item.target }}</strong></td>
+                                <td>{{ item.target_type }}</td>
+                                <td>🕵️ {{ item.assigned_officer }}</td>
+                                <td>
+                                    {% if item.priority == 'Critical' %}
+                                        <span class="severity-critical">CRITICAL</span>
+                                    {% else %}
+                                        <span class="severity-high">{{ item.priority | upper }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if item.status == 'Pending' %}
+                                        <span style="color: #cbd5e1;">● Pending</span>
+                                    {% else %}
+                                        <span class="status-running">● Active</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('investigation.view_investigation_details', inv_id=item.id) }}" class="btn-view">Access Workspace</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: #94a3b8;">No pending or active scanning node sessions logged.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- History Completed logs -->
+        <div class="table-card" style="margin: 0;">
+            <h2>Completed OSINT Scan Briefings</h2>
+            <div class="table-wrapper" style="max-height: 250px; overflow-y: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Scan Ref</th>
+                            <th>Target Query</th>
+                            <th>Scan Type</th>
+                            <th>Lead Officer</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Operations</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if history %}
+                            {% for item in history %}
+                            <tr>
+                                <td><span style="font-family: 'Share Tech Mono', monospace; color: #00c8ff;">OSINT-#{{ item.id }}</span></td>
+                                <td><strong>{{ item.target }}</strong></td>
+                                <td>{{ item.target_type }}</td>
+                                <td>🕵️ {{ item.assigned_officer }}</td>
+                                <td>
+                                    {% if item.priority == 'Critical' %}
+                                        <span class="severity-critical">CRITICAL</span>
+                                    {% else %}
+                                        <span class="severity-high">{{ item.priority | upper }}</span>
+                                    {% endif %}
+                                </td>
+                                <td><span class="status-complete">● Completed</span></td>
+                                <td>
+                                    <a href="{{ url_for('investigation.view_investigation_details', inv_id=item.id) }}" class="btn-view">Access Logs</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: #94a3b8;">No completed investigation histories compiled in database.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/investigation.js') }}"></script>
+{% endblock %}

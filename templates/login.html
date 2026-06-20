@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - SOCMINT Operations Console</title>
+    <!-- Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #0b1020;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Neon Blur Background Circles */
+        body::before {
+            content: '';
+            position: absolute;
+            width: 600px;
+            height: 600px;
+            background: #00c8ff;
+            border-radius: 50%;
+            filter: blur(220px);
+            opacity: 0.15;
+            top: -150px;
+            left: -150px;
+        }
+
+        body::after {
+            content: '';
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            background: #3b82f6;
+            border-radius: 50%;
+            filter: blur(200px);
+            opacity: 0.1;
+            bottom: -150px;
+            right: -150px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            height: 600px;
+            display: flex;
+            background: rgba(22, 33, 62, 0.4);
+            backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+            z-index: 1;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+        }
+
+        .left {
+            flex: 1.2;
+            padding: 60px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            color: white;
+            background: linear-gradient(135deg, rgba(17, 24, 39, 0.8), rgba(22, 33, 62, 0.4));
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .left h1 {
+            font-size: 3.2rem;
+            color: #00c8ff;
+            margin-bottom: 15px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .left p {
+            font-size: 1.1rem;
+            color: #94a3b8;
+            line-height: 1.8;
+            margin-bottom: 25px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 10px 20px;
+            border-radius: 30px;
+            background: rgba(0, 200, 255, 0.1);
+            border: 1px solid rgba(0, 200, 255, 0.2);
+            color: #00c8ff;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 14px;
+            width: max-content;
+        }
+
+        .right {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 50px;
+        }
+
+        .login-card {
+            width: 100%;
+        }
+
+        .login-card h2 {
+            color: white;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .input-group {
+            margin-bottom: 22px;
+        }
+
+        .input-group label {
+            display: block;
+            color: #94a3b8;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 14px;
+            background: #111827;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: white;
+            outline: none;
+            transition: all 0.3s ease;
+            font-size: 15px;
+        }
+
+        .input-group input:focus {
+            border-color: #00c8ff;
+            box-shadow: 0 0 15px rgba(0, 200, 255, 0.25);
+        }
+
+        .password-wrapper {
+            position: relative;
+        }
+
+        .toggle-password {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            cursor: pointer;
+            color: #94a3b8;
+            font-size: 16px;
+        }
+
+        .error {
+            color: #ef4444;
+            margin-bottom: 20px;
+            text-align: center;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            background: #00c8ff;
+            color: #0b1020;
+            font-weight: 700;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 20px rgba(0, 200, 255, 0.4);
+        }
+
+        @media(max-width: 900px) {
+            .container {
+                flex-direction: column;
+                height: auto;
+                margin: 20px;
+            }
+            .left {
+                padding: 40px;
+                border-right: none;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            }
+            .right {
+                padding: 40px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Brand / Identity -->
+        <div class="left">
+            <h1>🛡️ SOCMINT</h1>
+            <p>
+                National Cyber Intelligence Ops Center. Designed for active scanning, 
+                social media scams detection, automated Telegram monitoring, and OSINT profile lookups.
+            </p>
+            <div class="badge">
+                SECURE CONSOLE ACCREDITED v2.1
+            </div>
+        </div>
+
+        <!-- Auth Form -->
+        <div class="right">
+            <div class="login-card">
+                <h2>OPERATOR AUTHENTICATION</h2>
+                
+                <form method="POST" action="{{ url_for('auth.login') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% if error %}
+                    <div class="error">
+                        ⚠️ {{ error }}
+                    </div>
+                    {% endif %}
+
+                    <div class="input-group">
+                        <label for="username">Operator Username</label>
+                        <input type="text" id="username" name="username" required autocomplete="off" placeholder="e.g. officer_raj">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="password">Console Access Key</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="password" name="password" required placeholder="••••••••">
+                            <span class="toggle-password" onclick="togglePassword()">👁️</span>
+                        </div>
+                    </div>
+
+                    <button type="submit">Establish Console Link</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function togglePassword() {
+            const password = document.getElementById("password");
+            password.type = password.type === "password" ? "text" : "password";
+        }
+    </script>
+</body>
+</html>

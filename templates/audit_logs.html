@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Logs - SOCMINT Platform{% endblock %}
+
+{% block page_title %}📝 Officer Activity Audit Logs{% endblock %}
+{% block page_subtitle %}Review chronological administrative operations, incident edits, authentication sessions, and report exports.{% endblock %}
+
+{% block extra_head %}
+<style>
+.badge-event {
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: bold;
+    font-family: 'Share Tech Mono', monospace;
+    text-transform: uppercase;
+}
+.event-login {
+    background: rgba(34, 197, 94, 0.1);
+    border: 1px solid rgba(34, 197, 94, 0.3);
+    color: #4ade80;
+}
+.event-ioc {
+    background: rgba(59, 130, 246, 0.1);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    color: #60a5fa;
+}
+.event-report {
+    background: rgba(168, 85, 247, 0.1);
+    border: 1px solid rgba(168, 85, 247, 0.3);
+    color: #c084fc;
+}
+.event-feed {
+    background: rgba(234, 179, 8, 0.1);
+    border: 1px solid rgba(234, 179, 8, 0.3);
+    color: #facc15;
+}
+.event-admin {
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: #f87171;
+}
+.event-default {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--text-color);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: flex-end; margin-bottom: 20px;">
+    <a href="{{ url_for('admin.admin') }}" class="btn-view" style="padding: 10px 20px; font-size: 13px; display: flex; align-items: center; gap: 8px;">
+        🔑 Return to Command Center
+    </a>
+</div>
+
+<div class="table-card" style="margin: 0;">
+    <h2>System Action & Activity Logs Audit Trail</h2>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Log ID</th>
+                    <th>Timestamp</th>
+                    <th>Operator / Actor</th>
+                    <th>Event Type</th>
+                    <th>Activity Description</th>
+                    <th>Client IP Address</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if logs %}
+                    {% for log in logs %}
+                    <tr>
+                        <td style="font-family: 'Share Tech Mono', monospace; font-size: 13px; font-weight: bold; color: white;">
+                            #{{ log.id }}
+                        </td>
+                        <td style="font-family: 'Share Tech Mono', monospace; font-size: 12px; color: var(--text-muted);">
+                            {{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }} UTC
+                        </td>
+                        <td>
+                            <strong style="color: white;">🕵️ {{ log.username or 'system' }}</strong>
+                        </td>
+                        <td>
+                            {% if log.event_type == 'Login' or log.event_type == 'Logout' %}
+                                <span class="badge-event event-login">{{ log.event_type }}</span>
+                            {% elif log.event_type == 'IOC Modification' %}
+                                <span class="badge-event event-ioc">{{ log.event_type }}</span>
+                            {% elif log.event_type == 'Report Generation' %}
+                                <span class="badge-event event-report">{{ log.event_type }}</span>
+                            {% elif log.event_type == 'Feed Import' %}
+                                <span class="badge-event event-feed">{{ log.event_type }}</span>
+                            {% elif log.event_type == 'Admin Action' %}
+                                <span class="badge-event event-admin">{{ log.event_type }}</span>
+                            {% else %}
+                                <span class="badge-event event-default">{{ log.event_type }}</span>
+                            {% endif %}
+                        </td>
+                        <td style="font-size: 13px; line-height: 1.4; max-width: 400px; color: var(--text-color);">
+                            {{ log.description }}
+                        </td>
+                        <td style="font-family: 'Share Tech Mono', monospace; font-size: 13px; color: var(--text-muted);">
+                            {{ log.ip_address or '127.0.0.1 (local)' }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-muted); font-style: italic; padding: 30px;">
+                            No actions or operational logs registered in the database audit logs.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} - SOCMINT Dashboard{% endblock %}
+
+{% block page_title %}🛡️ {{ title }}{% endblock %}
+{% block page_subtitle %}{{ description }}{% endblock %}
+
+{% block content %}
+<div class="panel" style="border-left: 4px solid #00c8ff;">
+    <div style="display: flex; align-items: center; gap: 15px;">
+        <span style="font-size: 32px;">🚀</span>
+        <div>
+            <h3 style="color: #00c8ff; margin-bottom: 4px;">Future Module Preview</h3>
+            <p style="color: #cbd5e1;">This feature is currently under active development. Below is a live interactive mock showing the target system capabilities.</p>
+        </div>
+    </div>
+</div>
+
+{% if feature_id == 'reports' %}
+<!-- Reports & Export Mock Interface -->
+<div class="panel">
+    <h2>Reports Compilation Engine</h2>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+        <div>
+            <label>Report Type</label>
+            <select id="report-type">
+                <option>Full Case Briefing (PDF)</option>
+                <option>System Threat Log (JSON)</option>
+                <option>Officer Audit Report (CSV)</option>
+            </select>
+            
+            <label>Date Range Selection</label>
+            <select>
+                <option>Last 24 Hours</option>
+                <option>Last 7 Days</option>
+                <option>Last 30 Days</option>
+            </select>
+
+            <label>Include Case Log Data</label>
+            <div style="display: flex; gap: 15px; margin-top: 10px;">
+                <label style="margin: 0; display: flex; align-items: center; gap: 5px;">
+                    <input type="checkbox" checked style="width: auto; margin: 0;"> Alerts Info
+                </label>
+                <label style="margin: 0; display: flex; align-items: center; gap: 5px;">
+                    <input type="checkbox" checked style="width: auto; margin: 0;"> Sherlock Logs
+                </label>
+            </div>
+            
+            <button onclick="runMockReport()" style="margin-top: 25px; width: 100%;">📑 Compile & Export Report</button>
+        </div>
+        
+        <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; background: #0f172a; border-radius: 12px; padding: 30px; border: 1px solid rgba(255,255,255,0.05);">
+            <div id="report-loader" style="display: none; text-align: center;">
+                <div style="border: 4px solid rgba(255,255,255,0.1); border-top-color: #00c8ff; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin: 0 auto 15px;"></div>
+                <p style="color: #00c8ff; font-weight: bold; margin-bottom: 5px;">Compiling Cryptographic Assets...</p>
+                <p style="color: #94a3b8; font-size: 13px;">Analyzing Case Signatures</p>
+            </div>
+            <div id="report-idle" style="text-align: center;">
+                <span style="font-size: 48px; display: block; margin-bottom: 15px;">📥</span>
+                <p style="color: #94a3b8;">Click the compile button to render the export payload.</p>
+            </div>
+            <div id="report-success" style="display: none; text-align: center;">
+                <span style="font-size: 48px; display: block; margin-bottom: 15px; color: #22c55e;">✅</span>
+                <p style="color: #22c55e; font-weight: bold; margin-bottom: 5px;">Export File Ready</p>
+                <a href="#" class="btn-assign" style="padding: 10px 20px; border-radius: 6px; margin-top: 10px;">Download SOCMINT-Export.pdf</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% elif feature_id == 'telegram' %}
+<!-- Telegram Monitoring Mock -->
+<div class="panel">
+    <h2>Active Telegram Target Scanners</h2>
+    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 25px;">
+        <div>
+            <label>Add Telegram Target Channel</label>
+            <input type="text" placeholder="@scam_channel_username" style="margin-bottom: 10px;">
+            <button style="width: 100%;">➕ Register Channel</button>
+
+            <div style="margin-top: 25px;">
+                <p style="font-weight: bold; margin-bottom: 10px; font-size: 14px;">Monitoring Stats</p>
+                <div style="background: #0f172a; padding: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); font-size: 13px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                        <span style="color: #94a3b8;">Active Scanners:</span>
+                        <span style="color: #22c55e; font-weight: bold;">12 Channels</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <span style="color: #94a3b8;">Daily Messages:</span>
+                        <span style="color: #00c8ff; font-weight: bold;">4,281 processed</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div style="background: #0f172a; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); overflow: hidden;">
+            <div style="background: rgba(255,255,255,0.02); padding: 12px 18px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center;">
+                <strong style="font-size: 14px;">📡 Live Telegram Feed Intercepts</strong>
+                <span class="status-running" style="font-size: 12px;">● Scanning Live</span>
+            </div>
+            <div style="padding: 15px; display: flex; flex-direction: column; gap: 12px; max-height: 350px; overflow-y: auto;">
+                <div style="background: rgba(239, 68, 68, 0.05); border-left: 3px solid #ef4444; padding: 12px; border-radius: 4px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 12px;">
+                        <strong style="color: #ef4444;">🚨 FLAG CRITICAL • @crypto_giveaway_scams</strong>
+                        <span style="color: #94a3b8;">Just Now</span>
+                    </div>
+                    <p style="font-size: 13px; color: #e2e8f0;">"Earn 10x ETH instantly! Go to http://fake-eth-giveaway.io and register with promo code KYC..."</p>
+                </div>
+                <div style="background: rgba(250, 204, 21, 0.05); border-left: 3px solid #facc15; padding: 12px; border-radius: 4px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 12px;">
+                        <strong style="color: #facc15;">⚠️ FLAG MEDIUM • @ru_leak_market</strong>
+                        <span style="color: #94a3b8;">2m ago</span>
+                    </div>
+                    <p style="font-size: 13px; color: #e2e8f0;">"New database leakage dump includes emails matching government schemas..."</p>
+                </div>
+                <div style="background: rgba(255, 255, 255, 0.02); border-left: 3px solid #94a3b8; padding: 12px; border-radius: 4px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 12px;">
+                        <strong>● LOG INFO • @cyber_news_feed</strong>
+                        <span style="color: #94a3b8;">5m ago</span>
+                    </div>
+                    <p style="font-size: 13px; color: #cbd5e1;">"Microsoft patches zero-day vulnerability exploited in recent active phishing runs..."</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% elif feature_id == 'ai_detection' %}
+<!-- AI Scam Detection Mock -->
+<div class="panel">
+    <h2>Neural Threat Parser</h2>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 25px;">
+        <div>
+            <label>Input Sample Message to Analyze</label>
+            <textarea id="ai-input" style="height: 140px; margin-bottom: 10px; resize: none; font-family: monospace;">Dear Customer, your bank account has been locked. Verify immediately: https://verify-bank-id.net</textarea>
+            <button onclick="runMockAI()" style="width: 100%;">🤖 Run Model Predictions</button>
+        </div>
+        
+        <div style="background: #0f172a; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); padding: 25px; display: flex; flex-direction: column; justify-content: center;">
+            <h3 style="margin-bottom: 15px; font-size: 16px;">Model Evaluation Reports</h3>
+            
+            <div id="ai-idle">
+                <p style="color: #94a3b8; text-align: center; font-style: italic;">Enter sample text and analyze.</p>
+            </div>
+            
+            <div id="ai-results" style="display: none; flex-direction: column; gap: 15px;">
+                <div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 13px;">
+                        <span>Phishing Classification Probability:</span>
+                        <strong style="color: #ef4444;" id="phish-rate">98.4% Match</strong>
+                    </div>
+                    <div style="width: 100%; height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden;">
+                        <div style="width: 98%; height: 100%; background: #ef4444;"></div>
+                    </div>
+                </div>
+                <div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 13px;">
+                        <span>Fraud Linguistics Score:</span>
+                        <strong style="color: #facc15;" id="linguist-rate">88% Match</strong>
+                    </div>
+                    <div style="width: 100%; height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden;">
+                        <div style="width: 88%; height: 100%; background: #facc15;"></div>
+                    </div>
+                </div>
+                <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239,68,68,0.2); padding: 12px; border-radius: 6px; font-size: 13px; color: #f87171; text-align: center; font-weight: bold;">
+                    ⚠️ Recommendation: High Threat. Add to alerts.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% elif feature_id == 'osint' %}
+<!-- OSINT Connectors Mock -->
+<div class="panel">
+    <h2>External API Node Status</h2>
+    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 25px;">
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="background: #0f172a; padding: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                    <strong style="font-size: 14px; display: block;">VirusTotal API Node</strong>
+                    <span style="color: #94a3b8; font-size: 12px;">Query limit: 4/min standard</span>
+                </div>
+                <span style="background: rgba(34, 197, 94, 0.15); color: #22c55e; padding: 4px 8px; border-radius: 30px; font-size: 11px; font-weight: bold;">ONLINE</span>
+            </div>
+            <div style="background: #0f172a; padding: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                    <strong style="font-size: 14px; display: block;">Shodan API Connector</strong>
+                    <span style="color: #94a3b8; font-size: 12px;">Search port telemetry</span>
+                </div>
+                <span style="background: rgba(34, 197, 94, 0.15); color: #22c55e; padding: 4px 8px; border-radius: 30px; font-size: 11px; font-weight: bold;">ONLINE</span>
+            </div>
+            <div style="background: #0f172a; padding: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                    <strong style="font-size: 14px; display: block;">HaveIBeenPwned Feed</strong>
+                    <span style="color: #94a3b8; font-size: 12px;">Breached credentials database</span>
+                </div>
+                <span style="background: rgba(34, 197, 94, 0.15); color: #22c55e; padding: 4px 8px; border-radius: 30px; font-size: 11px; font-weight: bold;">ONLINE</span>
+            </div>
+        </div>
+        
+        <div style="background: #0f172a; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); padding: 25px;">
+            <h3 style="margin-bottom: 15px;">Domain Intel Quick Lookup</h3>
+            <input type="text" placeholder="e.g. suspicious-domain-to-query.net" id="osint-input">
+            <button onclick="runMockOSINT()" style="margin-top: 10px; width: 100%;">🔗 Execute Combined API Fetch</button>
+            
+            <div style="margin-top: 20px; display: none;" id="osint-logs">
+                <div class="results-box" style="min-height: 120px; padding: 15px; font-size: 12px;">
+<pre id="osint-pre">
+[VT SCAN RESULTS]
+No. of engines detecting threat: 0 / 72 (CLEAN)
+
+[SHODAN SCAN RESULTS]
+Open ports: 80 (HTTP), 443 (HTTPS)
+SSL Issuer: Let's Encrypt Authority
+
+[BREACH STATUS]
+Host records match: 0 breach instances
+</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% elif feature_id == 'performance' %}
+<!-- Officer Performance Dashboard -->
+<div class="panel">
+    <h2>System Operator Performance Leaderboard</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 25px;">
+        <div class="card" style="background: #0f172a; margin: 0;">
+            <h3>Avg Response Speed</h3>
+            <h1 style="color: #22c55e;">14 min</h1>
+        </div>
+        <div class="card" style="background: #0f172a; margin: 0;">
+            <h3>Target Accuracy</h3>
+            <h1 style="color: #00c8ff;">94.2%</h1>
+        </div>
+        <div class="card" style="background: #0f172a; margin: 0;">
+            <h3>Evaluation Rate</h3>
+            <h1 style="color: #8b5cf6;">98.1%</h1>
+        </div>
+        <div class="card" style="background: #0f172a; margin: 0;">
+            <h3>Oversight Rating</h3>
+            <h1 style="color: #00c8ff;">EXCELLENT</h1>
+        </div>
+    </div>
+
+    <h2>Operator Standings Leaderboard</h2>
+    <div class="table-wrapper" style="margin-top: 15px;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>Operator Name</th>
+                    <th>Cases Solved Rate</th>
+                    <th>OSINT Scans & Intel Briefings</th>
+                    <th>Operational Productivity Score</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if leaderboard %}
+                    {% for item in leaderboard %}
+                    <tr>
+                        <td>
+                            {% if loop.index == 1 %}🥇 1
+                            {% elif loop.index == 2 %}🥈 2
+                            {% elif loop.index == 3 %}🥉 3
+                            {% else %}🎖️ {{ loop.index }}{% endif %}
+                        </td>
+                        <td><strong>🕵️ Analyst {{ item.name }}</strong></td>
+                        <td>
+                            <span style="font-weight: bold; color: #00c8ff; font-family: 'Share Tech Mono', monospace;">
+                                {{ item.closed_cases }} / {{ item.assigned_cases }} Cases Closed
+                            </span>
+                        </td>
+                        <td>
+                            <span style="font-family: 'Share Tech Mono', monospace; font-size: 13px;">
+                                Scans: {{ item.investigations }} | Briefings: {{ item.reports }}
+                            </span>
+                        </td>
+                        <td>
+                            <strong style="color: #22c55e; font-size: 16px; font-family: 'Share Tech Mono', monospace;">
+                                {{ item.productivity }} pts
+                            </strong>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: #94a3b8;">No performance records indexed.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<style>
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+</style>
+
+<script>
+    // Mock Report Generation
+    function runMockReport() {
+        document.getElementById('report-idle').style.display = 'none';
+        document.getElementById('report-success').style.display = 'none';
+        document.getElementById('report-loader').style.display = 'block';
+        
+        setTimeout(() => {
+            document.getElementById('report-loader').style.display = 'none';
+            document.getElementById('report-success').style.display = 'block';
+        }, 1800);
+    }
+
+    // Mock AI scam classification
+    function runMockAI() {
+        const text = document.getElementById('ai-input').value;
+        const phish = document.getElementById('phish-rate');
+        const linguist = document.getElementById('linguist-rate');
+        
+        document.getElementById('ai-idle').style.display = 'none';
+        document.getElementById('ai-results').style.display = 'flex';
+        
+        // Randomize score slightly based on inputs
+        if(text.toLowerCase().includes('http') || text.toLowerCase().includes('verify') || text.toLowerCase().includes('bank')) {
+            phish.innerText = (95 + Math.random() * 4).toFixed(1) + "% Match";
+            linguist.innerText = (85 + Math.random() * 10).toFixed(1) + "% Match";
+        } else {
+            phish.innerText = (10 + Math.random() * 20).toFixed(1) + "% Match";
+            linguist.innerText = (15 + Math.random() * 20).toFixed(1) + "% Match";
+        }
+    }
+
+    // Mock Domain OSINT lookup
+    function runMockOSINT() {
+        const domain = document.getElementById('osint-input').value || 'suspicious-site.net';
+        document.getElementById('osint-logs').style.display = 'block';
+        const pre = document.getElementById('osint-pre');
+        pre.innerText = "Querying API Nodes for " + domain + "...\nInitializing DNS resolution...";
+        
+        setTimeout(() => {
+            pre.innerText = `[VT SCAN RESULTS]
+Domain Target: ${domain}
+No. of engines detecting threat: 14 / 72 (SUSPICIOUS)
+Classification: Malware Distributor / Phishing Page
+
+[SHODAN SCAN RESULTS]
+Open ports: 80 (HTTP), 443 (HTTPS), 8080 (Alternative Web Server)
+SSL Issuer: Cloudflare Inc ECC CA-3
+
+[BREACH STATUS]
+Host records match: 4 breach instances detected in leak logs.`;
+        }, 1200);
+    }
+</script>
+{% endblock %}

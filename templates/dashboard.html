@@ -1,0 +1,387 @@
+{% extends "base.html" %}
+
+{% block title %}Operations Dashboard - SOCMINT Platform{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block page_title %}🛡️ Cyber Intelligence Operations Console{% endblock %}
+{% block page_subtitle %}Real-time system telemetry, active threat statistics, and operators activity log feeds.{% endblock %}
+
+{% block content %}
+<!-- Operations Summary Widgets -->
+<div class="cards">
+    <div class="card">
+        <h3>New Alerts</h3>
+        <h1>{{ new_alerts }}</h1>
+    </div>
+    
+    <div class="card">
+        <h3>{% if current_user.role == 'admin' %}Active Cases{% else %}My Cases{% endif %}</h3>
+        <h1 style="color: #8b5cf6;">{{ active_cases }}</h1>
+    </div>
+
+    <div class="card">
+        <h3>Available Cases</h3>
+        <h1 style="color: #00c8ff;">{{ available_cases_count }}</h1>
+    </div>
+    
+    <div class="card">
+        <h3>Active OSINT</h3>
+        <h1 style="color: #3b82f6;">{{ active_investigations }}</h1>
+    </div>
+    
+    <div class="card">
+        <h3>Critical Cases</h3>
+        <h1 class="high">{{ critical_cases }}</h1>
+    </div>
+</div>
+
+<!-- Grid for trends and activity feeds -->
+<div style="display: grid; grid-template-columns: 2fr 1.2fr; gap: 25px; margin-top: 25px; margin-bottom: 25px;">
+    
+    <!-- Main Ingest Trends Line Chart -->
+    <div class="chart-card" style="margin: 0; display: flex; flex-direction: column;">
+        <h2>Alert Threat Ingest Trends</h2>
+        <div class="chart-container" style="flex: 1; min-height: 300px;">
+            <canvas id="trendChart"></canvas>
+        </div>
+    </div>
+    
+    <!-- Officer Activity Load Widget -->
+    <div class="table-card" style="margin: 0;">
+        <h2>Operator Cases Load Map</h2>
+        <div class="table-wrapper" style="max-height: 320px; overflow-y: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Officer</th>
+                        <th>Alerts</th>
+                        <th>Cases</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if officer_stats %}
+                        {% for off in officer_stats %}
+                        <tr>
+                            <td><strong>🕵️ {{ off.username }}</strong></td>
+                            <td><span style="font-family: 'Share Tech Mono', monospace; font-weight: bold; color: #00c8ff;">{{ off.alerts_count }}</span></td>
+                            <td><span style="font-family: 'Share Tech Mono', monospace; font-weight: bold; color: #8b5cf6;">{{ off.cases_count }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="3" style="text-align: center; color: #94a3b8;">No officers registered.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+</div>
+
+<!-- Telegram Ingest Monitor Overview -->
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 25px; margin-top: 25px; margin-bottom: 25px;">
+    
+    <!-- Telegram Status Counters -->
+    <div class="panel" style="margin: 0; display: flex; flex-direction: column; justify-content: space-between;">
+        <h2>Telegram Monitor Stats</h2>
+        <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 15px; flex: 1; justify-content: center;">
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">
+                <span style="color: #cbd5e1;">Total Ingested:</span>
+                <strong style="color: #ffffff; font-family: 'Share Tech Mono', monospace; font-size: 18px;">{{ total_telegram }}</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">
+                <span style="color: #ef4444;">Flagged Scams:</span>
+                <strong style="color: #ef4444; font-family: 'Share Tech Mono', monospace; font-size: 18px;">{{ flagged_telegram }}</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">
+                <span style="color: #22c55e;">Clean Messages:</span>
+                <strong style="color: #22c55e; font-family: 'Share Tech Mono', monospace; font-size: 18px;">{{ clean_telegram }}</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding-bottom: 8px;">
+                <span style="color: #cbd5e1;">Scam Hit Rate:</span>
+                <strong style="color: #facc15; font-family: 'Share Tech Mono', monospace; font-size: 18px;">
+                    {% if total_telegram > 0 %}
+                        {{ ((flagged_telegram / total_telegram) * 100) | round(1) }}%
+                    {% else %}
+                        0%
+                    {% endif %}
+                </strong>
+            </div>
+        </div>
+        <div style="margin-top: 15px;">
+            <a href="{{ url_for('telegram.telegram_monitor') }}" class="btn-view" style="display: block; text-align: center; text-decoration: none; padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02); color: white; font-weight: 600; font-size: 13.5px;">
+                💬 Open Telegram Monitor
+            </a>
+        </div>
+    </div>
+    
+    <!-- Recent Flagged Messages Queue -->
+    <div class="table-card" style="margin: 0;">
+        <h2>Recent Flagged Scam Messages</h2>
+        <div class="table-wrapper" style="max-height: 250px; overflow-y: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Sender</th>
+                        <th>Classification</th>
+                        <th>Risk Score</th>
+                        <th>Message Body</th>
+                        <th>Timestamp</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if recent_flagged_messages %}
+                        {% for msg in recent_flagged_messages %}
+                        <tr>
+                            <td><strong>{{ msg.username }}</strong></td>
+                            <td><span style="color: #ffffff; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">{{ msg.category }}</span></td>
+                            <td><strong style="color: #ef4444; font-family: 'Share Tech Mono', monospace;">{{ msg.risk_score }}%</strong></td>
+                            <td>
+                                <div style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a7f3d0;" title="{{ msg.message_body }}">
+                                    {{ msg.message_body }}
+                                </div>
+                            </td>
+                            <td style="font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #94a3b8;">
+                                {{ msg.created_at.strftime('%m-%d %H:%M') }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="5" style="text-align: center; color: #94a3b8; padding: 20px;">No flagged messages in the monitoring queue.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- OSINT Workspace Monitor Overview -->
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 25px; margin-top: 25px; margin-bottom: 25px;">
+    
+    <!-- OSINT Status Counters -->
+    <div class="panel" style="margin: 0; display: flex; flex-direction: column; justify-content: space-between;">
+        <h2>OSINT Workspace Telemetry</h2>
+        <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 15px; flex: 1; justify-content: center;">
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">
+                <span style="color: #cbd5e1;">Total Scans Executed:</span>
+                <strong style="color: #ffffff; font-family: 'Share Tech Mono', monospace; font-size: 18px;">{{ total_osint }}</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">
+                <span style="color: #00c8ff;">Success Rate:</span>
+                <strong style="color: #00c8ff; font-family: 'Share Tech Mono', monospace; font-size: 18px;">{{ osint_success_rate }}%</strong>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px; border-bottom: none; padding-bottom: 8px;">
+                <span style="color: #cbd5e1; font-size: 13px;">Top Used Intelligence Tools:</span>
+                <div style="display: flex; flex-direction: column; gap: 5px; margin-left: 5px;">
+                    {% if most_used_tools %}
+                        {% for tool in most_used_tools %}
+                        <div style="display: flex; justify-content: space-between; font-size: 13.5px;">
+                            <span style="color: #a7f3d0;">🛠️ {{ tool.name }}</span>
+                            <strong style="color: #ffffff; font-family: 'Share Tech Mono', monospace;">{{ tool.count }}</strong>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <span style="color: #94a3b8; font-size: 12px; font-style: italic;">No tools run yet</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div style="margin-top: 15px;">
+            <a href="{{ url_for('osint.workspace') }}" class="btn-view" style="display: block; text-align: center; text-decoration: none; padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02); color: white; font-weight: 600; font-size: 13.5px;">
+                🛠️ Open Analyst Workstation
+            </a>
+        </div>
+    </div>
+    
+    <!-- Recent OSINT Executions Queue -->
+    <div class="table-card" style="margin: 0;">
+        <h2>Recent OSINT Scan Audits</h2>
+        <div class="table-wrapper" style="max-height: 250px; overflow-y: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Tool Name</th>
+                        <th>Target Query</th>
+                        <th>Status</th>
+                        <th>Duration</th>
+                        <th>Executed At</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if recent_osint_executions %}
+                        {% for exec in recent_osint_executions %}
+                        <tr>
+                            <td><strong>🛠️ {{ exec.tool_name }}</strong></td>
+                            <td><code style="color: #cbd5e1; background: rgba(255,255,255,0.05); padding: 2px 5px; border-radius: 4px; font-size: 12px;">{{ exec.query }}</code></td>
+                            <td>
+                                {% if exec.status == 'Completed' %}
+                                <span style="color: #ffffff; background: rgba(34, 197, 94, 0.15); border: 1px solid #22c55e; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Completed</span>
+                                {% elif exec.status == 'Failed' %}
+                                <span style="color: #ffffff; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Failed</span>
+                                {% else %}
+                                <span style="color: #ffffff; background: rgba(234, 179, 8, 0.15); border: 1px solid #eab308; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Pending</span>
+                                {% endif %}
+                            </td>
+                            <td style="font-family: 'Share Tech Mono', monospace; font-size: 13px; color: #a7f3d0;">
+                                {% if exec.execution_time %}
+                                    {{ exec.execution_time | round(2) }}s
+                                {% else %}
+                                    --
+                                {% endif %}
+                            </td>
+                            <td style="font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #94a3b8;">
+                                {{ exec.created_at.strftime('%m-%d %H:%M') }}
+                            </td>
+                            <td>
+                                <a href="{{ url_for('osint.execution_details', exec_id=exec.id) }}" style="color: #00c8ff; text-decoration: none; font-size: 12px; font-weight: bold; border: 1px solid rgba(0, 200, 255, 0.2); padding: 2px 8px; border-radius: 4px; background: rgba(0, 200, 255, 0.02); display: inline-block;">
+                                    View Audit
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: #94a3b8; padding: 20px;">No OSINT tool scans run yet.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- YouTube OSINT Monitor Overview -->
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 25px; margin-top: 25px; margin-bottom: 25px;">
+    
+    <!-- YouTube Status Counters -->
+    <div class="panel" style="margin: 0; display: flex; flex-direction: column; justify-content: space-between;">
+        <h2>YouTube Intel Telemetry</h2>
+        <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 15px; flex: 1; justify-content: center;">
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">
+                <span style="color: #cbd5e1;">Total Analyses:</span>
+                <strong style="color: #ffffff; font-family: 'Share Tech Mono', monospace; font-size: 18px;">{{ total_youtube }}</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">
+                <span style="color: #ef4444;">Flagged Scams:</span>
+                <strong style="color: #ef4444; font-family: 'Share Tech Mono', monospace; font-size: 18px;">{{ flagged_youtube }}</strong>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px; border-bottom: none; padding-bottom: 8px;">
+                <span style="color: #cbd5e1; font-size: 13px;">Top Target Channels:</span>
+                <div style="display: flex; flex-direction: column; gap: 5px; margin-left: 5px;">
+                    {% if most_investigated_channels %}
+                        {% for ch in most_investigated_channels %}
+                        <div style="display: flex; justify-content: space-between; font-size: 13.5px;">
+                            <span style="color: #3b82f6; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📹 {{ ch.query }}</span>
+                            <strong style="color: #ffffff; font-family: 'Share Tech Mono', monospace;">{{ ch.count }}</strong>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <span style="color: #94a3b8; font-size: 12px; font-style: italic;">No channel lookups yet</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div style="margin-top: 15px;">
+            <a href="{{ url_for('youtube.search_cockpit') }}" class="btn-view" style="display: block; text-align: center; text-decoration: none; padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02); color: white; font-weight: 600; font-size: 13.5px;">
+                📹 Open YouTube Workstation
+            </a>
+        </div>
+    </div>
+    
+    <!-- Recent YouTube Snapshots -->
+    <div class="table-card" style="margin: 0;">
+        <h2>Recent YouTube Preservations</h2>
+        <div class="table-wrapper" style="max-height: 250px; overflow-y: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Query Target</th>
+                        <th>Category</th>
+                        <th>Investigator</th>
+                        <th>Summary / Risk Check</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if recent_youtube %}
+                        {% for run in recent_youtube %}
+                        <tr>
+                            <td><code style="color: #cbd5e1; background: rgba(255,255,255,0.05); padding: 2px 5px; border-radius: 4px; font-size: 12px; max-width: 150px; display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ run.query }}</code></td>
+                            <td>
+                                {% if run.analysis_type == 'video' %}
+                                <span style="color: #ffffff; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Video</span>
+                                {% else %}
+                                <span style="color: #ffffff; background: rgba(59, 130, 246, 0.15); border: 1px solid #3b82f6; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Channel</span>
+                                {% endif %}
+                            </td>
+                            <td>🕵️ {{ run.investigator }}</td>
+                            <td>
+                                <div style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a7f3d0;" title="{{ run.summary }}">
+                                    {{ run.summary }}
+                                </div>
+                            </td>
+                            <td style="font-family: 'Share Tech Mono', monospace; font-size: 11px;">
+                                {{ run.timestamp.strftime('%m-%d %H:%M') }}
+                            </td>
+                            <td>
+                                <a href="{{ url_for('youtube.analysis_details', analysis_id=run.id) }}" style="color: #00c8ff; text-decoration: none; font-size: 12px; font-weight: bold; border: 1px solid rgba(0, 200, 255, 0.2); padding: 2px 8px; border-radius: 4px; background: rgba(0, 200, 255, 0.02); display: inline-block;">
+                                    View details
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: #94a3b8; padding: 20px;">No YouTube snapshots run yet.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Recent Activity Timeline Feed -->
+<div class="table-card">
+    <h2>Recent System Activity Feed (Timeline Audit Log)</h2>
+    <div class="timeline" style="margin-top: 20px; display: flex; flex-direction: column; gap: 15px;">
+        {% if recent_activity %}
+            {% for act in recent_activity %}
+            <div style="display: flex; gap: 15px; border-left: 2px solid #00c8ff; padding-left: 15px; position: relative; animation: fadeIn 0.3s ease;">
+                <span style="position: absolute; left: -6px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: #00c8ff; box-shadow: 0 0 8px #00c8ff;"></span>
+                <div style="flex: 1; display: flex; justify-content: space-between; align-items: start;">
+                    <div>
+                        <strong style="color: #ffffff; font-size: 14px;">
+                            {{ act.activity_type }} 
+                            <span style="font-size: 11px; text-transform: uppercase; color: #00c8ff; font-family: 'Share Tech Mono', monospace; margin-left: 8px;">
+                                [{{ act.object_type | upper }} #{{ act.object_id }}]
+                            </span>
+                        </strong>
+                        <p style="color: #cbd5e1; font-size: 13.5px; margin-top: 4px; line-height: 1.4;">{{ act.description }}</p>
+                    </div>
+                    <div style="text-align: right; font-size: 12px; color: #94a3b8; flex-shrink: 0; margin-left: 20px;">
+                        <span>🕵️ Operator: {{ act.operator }}</span>
+                        <span style="display: block; margin-top: 2px; font-family: 'Share Tech Mono', monospace;">{{ act.timestamp.strftime('%H:%M:%S') }}</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p style="color: #94a3b8; font-style: italic; text-align: center; padding: 20px 0;">No activities recorded on platform timeline yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

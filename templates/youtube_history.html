@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}YouTube Intelligence Logs - SOCMINT Platform{% endblock %}
+
+{% block page_title %}📜 YouTube Investigations History Logs{% endblock %}
+{% block page_subtitle %}Audit and reopen past YouTube metadata collections, view preserved summaries, and trace investigator actions.{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+    <a href="{{ url_for('youtube.search_cockpit') }}" class="btn-view" style="padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 8px;">
+        ← Back to Intelligence Cockpit
+    </a>
+</div>
+
+<div class="table-card" style="margin: 0;">
+    <h2>YouTube Metadata Preservations Audit Registry</h2>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Record ID</th>
+                    <th>Lookup Query Target</th>
+                    <th>Analysis Type</th>
+                    <th>Investigated By</th>
+                    <th>Linked Case Portfolio</th>
+                    <th>Ingestion Date</th>
+                    <th>Audit Status</th>
+                    <th>Operations</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if analyses %}
+                    {% for run in analyses %}
+                    <tr>
+                        <td>#{{ run.id }}</td>
+                        <td>
+                            <code style="color: #cbd5e1; background: rgba(255,255,255,0.05); padding: 2px 5px; border-radius: 4px; font-size: 12px; word-break: break-all;">{{ run.query }}</code>
+                        </td>
+                        <td>
+                            {% if run.analysis_type == 'video' %}
+                                <span style="color: #ffffff; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Video</span>
+                            {% else %}
+                                <span style="color: #ffffff; background: rgba(59, 130, 246, 0.15); border: 1px solid #3b82f6; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Channel</span>
+                            {% endif %}
+                        </td>
+                        <td>🕵️ {{ run.investigator or 'System' }}</td>
+                        <td>
+                            {% if run.case_id %}
+                                <span style="background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.2); color: #c084fc; font-size: 11px; padding: 2px 6px; border-radius: 4px;">📂 Case #{{ run.case_id }}</span>
+                            {% else %}
+                                <span style="color: #94a3b8; font-style: italic; font-size: 11px;">Unlinked</span>
+                            {% endif %}
+                        </td>
+                        <td style="font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #cbd5e1;">{{ run.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                        <td>
+                            {% if 'high-risk' in run.summary.lower() or 'scam' in run.summary.lower() %}
+                                <span style="color: #ef4444; font-weight: bold; font-size: 11px;">⚠️ Threat Flagged</span>
+                            {% else %}
+                                <span style="color: #10b981; font-weight: bold; font-size: 11px;">🛡️ Safe Brief</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: 8px;">
+                                <a href="{{ url_for('youtube.analysis_details', analysis_id=run.id) }}" class="btn-view" style="padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; text-decoration: none; display: inline-block;">Reopen Audit</a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="8" style="text-align: center; color: #94a3b8; padding: 25px 0;">No YouTube investigations stored in the database registry.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

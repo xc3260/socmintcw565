@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}OSINT History Logs - SOCMINT Platform{% endblock %}
+
+{% block page_title %}📜 OSINT Scan Execution History Logs{% endblock %}
+{% block page_subtitle %}Audit past tool executions, evaluate duration performance, and review linked case portfolios.{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+    <a href="{{ url_for('osint.workspace') }}" class="btn-view" style="padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 8px;">
+        ← Back to Workstation Console
+    </a>
+</div>
+
+<div class="table-card" style="margin: 0;">
+    <h2>Subprocess Execution Audit Log Registry</h2>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Run ID</th>
+                    <th>Tool Name</th>
+                    <th>Search Target Query</th>
+                    <th>Executed By</th>
+                    <th>Duration (sec)</th>
+                    <th>Status</th>
+                    <th>Ingestion Date</th>
+                    <th>Linked Portfolios</th>
+                    <th>Operations</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if executions %}
+                    {% for run in executions %}
+                    <tr>
+                        <td>#{{ run.id }}</td>
+                        <td><strong style="color: #00c8ff; font-family: 'Share Tech Mono', monospace;">{{ run.tool_name }}</strong></td>
+                        <td>
+                            <div style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: bold;" title="{{ run.query }}">
+                                {{ run.query }}
+                            </div>
+                        </td>
+                        <td>🕵️ {{ run.executed_by or 'System' }}</td>
+                        <td style="font-family: 'Share Tech Mono', monospace;">{{ run.execution_time }}s</td>
+                        <td>
+                            {% if run.status == 'Completed' %}
+                                <span class="status-complete">● Completed</span>
+                            {% elif run.status == 'Failed' %}
+                                <span class="status-open">● Failed</span>
+                            {% else %}
+                                <span style="color: #facc15; font-weight: bold;">● Pending</span>
+                            {% endif %}
+                        </td>
+                        <td style="font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #cbd5e1;">{{ run.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            {% if run.case_id %}
+                                <span style="background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.2); color: #c084fc; font-size: 11px; padding: 2px 6px; border-radius: 4px;">📂 Case #{{ run.case_id }}</span>
+                            {% endif %}
+                            {% if run.alert_id %}
+                                <span style="background: rgba(0,200,255,0.1); border: 1px solid rgba(0,200,255,0.2); color: #00c8ff; font-size: 11px; padding: 2px 6px; border-radius: 4px; margin-left: 4px;">🚨 Alert #{{ run.alert_id }}</span>
+                            {% endif %}
+                            {% if not run.case_id and not run.alert_id %}
+                                <span style="color: #94a3b8; font-style: italic; font-size: 11px;">Unlinked</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: 8px;">
+                                <a href="{{ url_for('osint.execution_details', exec_id=run.id) }}" class="btn-view" style="padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 600;">Audit Logs</a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="9" style="text-align: center; color: #94a3b8; padding: 25px 0;">No OSINT tool execution records stored in database registry.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

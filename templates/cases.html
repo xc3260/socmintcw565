@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+
+{% block title %}Cases Center - SOCMINT Platform{% endblock %}
+
+{% block page_title %}📂 Case Management Workspace{% endblock %}
+{% block page_subtitle %}Review active case portfolios, modify operational priorities, and link threat alerts.{% endblock %}
+
+{% block content %}
+<div class="split-grid-admin" style="display: grid; grid-template-columns: {% if current_user.role == 'admin' %}1fr 2.5fr{% else %}1fr{% endif %}; gap: 25px; margin-bottom: 30px;">
+    
+    <!-- Left Column: Create Case File (Admin Only) -->
+    {% if current_user.role == 'admin' %}
+    <div class="panel" style="margin: 0; align-self: start;">
+        <h2>Initialize Case File</h2>
+        <form method="POST" action="{{ url_for('cases.create_case') }}">
+            <label for="case_title">Case File Name</label>
+            <input type="text" id="case_title" name="case_title" placeholder="e.g. Operation CryptoLeak" required style="background: #0b1020;">
+            
+            <label for="description">Intel Summary Details</label>
+            <textarea id="description" name="description" placeholder="Provide background case overview, target details, threat signatures..." style="height: 120px; background: #0b1020; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; color: white; width: 100%; padding: 12px; outline: none; margin-bottom: 15px; font-size: 14px; font-family: inherit;"></textarea>
+            
+            <label for="priority">Priority Level</label>
+            <select id="priority" name="priority">
+                <option value="Low">Low</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="High">High</option>
+                <option value="Critical">Critical</option>
+            </select>
+            
+            <label for="assigned_officer">Lead Investigator</label>
+            <select id="assigned_officer" name="assigned_officer">
+                <option value="" selected>Unassigned</option>
+                {% for off in officers %}
+                    <option value="{{ off.username }}">
+                        🕵️ {{ off.username }}
+                    </option>
+                {% endfor %}
+            </select>
+            
+            <button type="submit" style="width: 100%; margin-top: 15px;">📂 Initialize Case File</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <!-- Right Column: Cases Queue List -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- Search & Filter Controls -->
+        <div class="panel" style="margin: 0; padding: 15px 20px;">
+            <form method="GET" action="{{ url_for('cases.cases') }}" style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
+                <div style="flex: 2; min-width: 200px;">
+                    <label for="search" style="margin-bottom: 5px; display: block; font-size: 12px; color: #94a3b8;">Search Cases</label>
+                    <input type="text" id="search" name="search" value="{{ request.args.get('search', '') }}" placeholder="Title, description, investigator..." style="width: 100%; padding: 10px; background: #0b1020; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; color: white; margin: 0;">
+                </div>
+                <div style="flex: 1; min-width: 120px;">
+                    <label for="filter_priority" style="margin-bottom: 5px; display: block; font-size: 12px; color: #94a3b8;">Priority</label>
+                    <select id="filter_priority" name="priority" style="width: 100%; padding: 10px; background: #0b1020; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; color: white; margin: 0; height: 39px;">
+                        <option value="">All Priorities</option>
+                        <option value="Low" {% if request.args.get('priority') == 'Low' %}selected{% endif %}>Low</option>
+                        <option value="Medium" {% if request.args.get('priority') == 'Medium' %}selected{% endif %}>Medium</option>
+                        <option value="High" {% if request.args.get('priority') == 'High' %}selected{% endif %}>High</option>
+                        <option value="Critical" {% if request.args.get('priority') == 'Critical' %}selected{% endif %}>Critical</option>
+                    </select>
+                </div>
+                <div style="flex: 1; min-width: 120px;">
+                    <label for="filter_status" style="margin-bottom: 5px; display: block; font-size: 12px; color: #94a3b8;">Status</label>
+                    <select id="filter_status" name="status" style="width: 100%; padding: 10px; background: #0b1020; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; color: white; margin: 0; height: 39px;">
+                        <option value="">All Statuses</option>
+                        <option value="Open" {% if request.args.get('status') == 'Open' %}selected{% endif %}>Open</option>
+                        <option value="Assigned" {% if request.args.get('status') == 'Assigned' %}selected{% endif %}>Assigned</option>
+                        <option value="Investigating" {% if request.args.get('status') == 'Investigating' %}selected{% endif %}>Investigating</option>
+                        <option value="Awaiting Review" {% if request.args.get('status') == 'Awaiting Review' %}selected{% endif %}>Awaiting Review</option>
+                        <option value="Closed" {% if request.args.get('status') == 'Closed' %}selected{% endif %}>Closed</option>
+                    </select>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button type="submit" style="padding: 10px 15px; border-radius: 6px; margin: 0; background: #3b82f6; border: none; font-weight: bold; cursor: pointer; color: white;">🔍 Filter</button>
+                    <a href="{{ url_for('cases.cases') }}" class="btn-view" style="padding: 10px 15px; border-radius: 6px; text-decoration: none; text-align: center; display: inline-block; font-size: 13.5px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02); color: white;">Clear</a>
+                </div>
+            </form>
+        </div>
+
+        <!-- My Assigned Cases Table (For both Admin and Officers) -->
+        <div class="table-card" style="margin: 0;">
+            <h2>{% if current_user.role == 'admin' %}Active Incident Case Files{% else %}My Cases (Assigned to Me){% endif %}</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Case ID</th>
+                            <th>Case Briefing Title</th>
+                            <th>Lead Officer</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Linked Signals</th>
+                            <th>Ingestion Date</th>
+                            <th>Operations</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if my_cases %}
+                            {% for case in my_cases %}
+                            <tr>
+                                <td>#{{ case.id }}</td>
+                                <td><strong>{{ case.case_title }}</strong></td>
+                                <td>🕵️ {{ case.assigned_officer or 'Unassigned' }}</td>
+                                <td>
+                                    {% if case.priority == 'Critical' %}
+                                        <span class="severity-critical">CRITICAL</span>
+                                    {% elif case.priority == 'High' %}
+                                        <span class="severity-high">HIGH</span>
+                                    {% elif case.priority == 'Medium' %}
+                                        <span class="severity-medium">MEDIUM</span>
+                                    {% else %}
+                                        <span class="severity-low">LOW</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if case.status == 'Open' %}
+                                        <span class="status-open">● Open</span>
+                                    {% elif case.status == 'Assigned' %}
+                                        <span style="color: #cbd5e1;">● Assigned</span>
+                                    {% elif case.status == 'Investigating' %}
+                                        <span class="status-investigating">● Investigating</span>
+                                    {% elif case.status == 'Awaiting Review' %}
+                                        <span style="color: #c084fc; font-weight: bold;">● Awaiting Review</span>
+                                    {% else %}
+                                        <span class="status-complete">● Closed</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span style="background: rgba(0,200,255,0.1); border: 1px solid rgba(0,200,255,0.2); color: #00c8ff; font-family: 'Share Tech Mono', monospace; font-size: 12px; padding: 2px 8px; border-radius: 4px;">
+                                        {{ case.alerts | length }} Alert(s)
+                                    </span>
+                                </td>
+                                <td>{{ case.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    <a href="{{ url_for('cases.case_details', case_id=case.id) }}" class="btn-view">Access File</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="8" style="text-align: center; color: #94a3b8; padding: 20px;">No cases assigned to your analyst profile.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Available Cases Table (Only for Officers) -->
+        {% if current_user.role != 'admin' %}
+        <div class="table-card" style="margin: 0;">
+            <h2>Available Cases (Unassigned Queue)</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Case ID</th>
+                            <th>Case Briefing Title</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Linked Signals</th>
+                            <th>Ingestion Date</th>
+                            <th>Operations</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if available_cases %}
+                            {% for case in available_cases %}
+                            <tr>
+                                <td>#{{ case.id }}</td>
+                                <td><strong>{{ case.case_title }}</strong></td>
+                                <td>
+                                    {% if case.priority == 'Critical' %}
+                                        <span class="severity-critical">CRITICAL</span>
+                                    {% elif case.priority == 'High' %}
+                                        <span class="severity-high">HIGH</span>
+                                    {% elif case.priority == 'Medium' %}
+                                        <span class="severity-medium">MEDIUM</span>
+                                    {% else %}
+                                        <span class="severity-low">LOW</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if case.status == 'Open' %}
+                                        <span class="status-open">● Open</span>
+                                    {% elif case.status == 'Assigned' %}
+                                        <span style="color: #cbd5e1;">● Assigned</span>
+                                    {% elif case.status == 'Investigating' %}
+                                        <span class="status-investigating">● Investigating</span>
+                                    {% elif case.status == 'Awaiting Review' %}
+                                        <span style="color: #c084fc; font-weight: bold;">● Awaiting Review</span>
+                                    {% else %}
+                                        <span class="status-complete">● Closed</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span style="background: rgba(0,200,255,0.1); border: 1px solid rgba(0,200,255,0.2); color: #00c8ff; font-family: 'Share Tech Mono', monospace; font-size: 12px; padding: 2px 8px; border-radius: 4px;">
+                                        {{ case.alerts | length }} Alert(s)
+                                    </span>
+                                </td>
+                                <td>{{ case.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    <div style="display: flex; gap: 8px;">
+                                        <a href="{{ url_for('cases.case_details', case_id=case.id) }}" class="btn-view">Access File</a>
+                                        <form method="POST" action="{{ url_for('cases.claim_case', case_id=case.id) }}" style="display: inline-block; margin: 0;">
+                                            <button type="submit" class="btn-assign" style="padding: 5px 10px; border: none; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer;">
+                                                Claim Case
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: #94a3b8; padding: 20px;">No unassigned cases available in queue.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+{% endblock %}

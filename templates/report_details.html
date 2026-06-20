@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+
+{% block title %}Intel Report details - {{ report.report_title }} - SOCMINT Platform{% endblock %}
+
+{% block page_title %}📄 Intel Brief Details{% endblock %}
+{% block page_subtitle %}Review intelligence assessments, linked threat logs, analyst findings, and authorization status.{% endblock %}
+
+{% block content %}
+<div style="display: flex; gap: 20px; align-items: center; margin-bottom: 25px;">
+    <a href="{{ url_for('reports.reports') }}" class="btn-view" style="padding: 10px 18px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px;">
+        ⬅ Back to Briefing Reports
+    </a>
+    
+    <div>
+        <span style="font-size: 13px; color: #94a3b8; font-family: 'Share Tech Mono', monospace;">STATUS:</span>
+        {% if report.status == 'Draft' %}
+            <span style="background: rgba(250, 204, 21, 0.1); border: 1px solid rgba(250, 204, 21, 0.2); color: #facc15; padding: 4px 12px; border-radius: 4px; font-family: 'Share Tech Mono', monospace; font-size: 13px; font-weight: 700;">
+                ● DRAFT
+            </span>
+        {% elif report.status == 'Submitted' %}
+            <span style="background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.2); color: #3b82f6; padding: 4px 12px; border-radius: 4px; font-family: 'Share Tech Mono', monospace; font-size: 13px; font-weight: 700;">
+                ● SUBMITTED FOR REVIEW
+            </span>
+        {% else %}
+            <span style="background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.2); color: #22c55e; padding: 4px 12px; border-radius: 4px; font-family: 'Share Tech Mono', monospace; font-size: 13px; font-weight: 700;">
+                ● APPROVED & PUBLISHED
+            </span>
+        {% endif %}
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 25px; margin-bottom: 30px;">
+    
+    <!-- Left Column: Report Contents & Sections -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- View Briefing Card -->
+        <div class="panel" style="margin: 0;">
+            <div style="border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 15px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: start;">
+                <div>
+                    <span style="font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #00c8ff; text-transform: uppercase;">
+                        {{ report.report_type }} - Intel-#{{ report.id }}
+                    </span>
+                    <h2 style="margin: 5px 0 0 0; color: #ffffff; font-size: 24px;">{{ report.report_title }}</h2>
+                </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 24px; line-height: 1.6; color: #cbd5e1;">
+                
+                <!-- Section 1 -->
+                <div>
+                    <h3 style="color: #ffffff; font-size: 14px; border-left: 3px solid #00c8ff; padding-left: 10px; margin-bottom: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+                        1. Executive Summary
+                    </h3>
+                    <p style="white-space: pre-wrap; background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.03); border-radius: 6px; padding: 15px;">{{ report.executive_summary or "No executive summary compiled yet." }}</p>
+                </div>
+
+                <!-- Section 2 -->
+                <div>
+                    <h3 style="color: #ffffff; font-size: 14px; border-left: 3px solid #00c8ff; padding-left: 10px; margin-bottom: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+                        2. Tactical Findings & Attack Signatures
+                    </h3>
+                    <div style="background: rgba(0, 200, 255, 0.02); border: 1px solid rgba(0, 200, 255, 0.08); border-radius: 8px; padding: 15px; font-family: 'Share Tech Mono', monospace; font-size: 13px; color: #a7f3d0; white-space: pre-wrap;">{{ report.findings or "No technical findings logged." }}</div>
+                </div>
+
+                <!-- Section 3 -->
+                <div>
+                    <h3 style="color: #ffffff; font-size: 14px; border-left: 3px solid #00c8ff; padding-left: 10px; margin-bottom: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+                        3. Risk Assessment
+                    </h3>
+                    <p style="white-space: pre-wrap; background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.03); border-radius: 6px; padding: 15px;">{{ report.risk_assessment or "No risk level mapping specified." }}</p>
+                </div>
+
+                <!-- Section 4 -->
+                <div>
+                    <h3 style="color: #ffffff; font-size: 14px; border-left: 3px solid #00c8ff; padding-left: 10px; margin-bottom: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+                        4. Tear-Down Recommendations & Actions
+                    </h3>
+                    <div style="background: rgba(239, 68, 68, 0.03); border: 1px solid rgba(239, 68, 68, 0.15); border-radius: 8px; padding: 15px; color: #f87171; font-family: 'Share Tech Mono', monospace; font-size: 13px; white-space: pre-wrap;">{{ report.recommendations or "No recommended responses logged." }}</div>
+                </div>
+
+                <!-- Section 5 -->
+                <div>
+                    <h3 style="color: #ffffff; font-size: 14px; border-left: 3px solid #00c8ff; padding-left: 10px; margin-bottom: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+                        5. Analyst Notes & Intelligence Feed
+                    </h3>
+                    <p style="white-space: pre-wrap; font-family: 'Share Tech Mono', monospace; font-size: 13px; background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.03); border-radius: 6px; padding: 15px; color: #94a3b8;">{{ report.analyst_notes or "No supplementary operator notes." }}</p>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Edit Form Card (Accessible if status == Draft OR if Admin) -->
+        {% if report.status == 'Draft' or current_user.role == 'admin' %}
+        <div class="panel" style="margin: 0;">
+            <h2>Modify Intelligence Specifications</h2>
+            <form method="POST" action="{{ url_for('reports.edit_report', report_id=report.id) }}">
+                <label for="title">Report Title</label>
+                <input type="text" id="title" name="title" value="{{ report.report_title }}" required style="background: #0b1020;">
+                
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 10px;">
+                    <div>
+                        <label for="report_type">Brief Type</label>
+                        <select id="report_type" name="report_type" style="background: #0b1020;">
+                            <option value="Case Briefing" {% if report.report_type == 'Case Briefing' %}selected{% endif %}>Case Briefing</option>
+                            <option value="OSINT Target Profile" {% if report.report_type == 'OSINT Target Profile' %}selected{% endif %}>OSINT Target Profile</option>
+                            <option value="Threat Log Summary" {% if report.report_type == 'Threat Log Summary' %}selected{% endif %}>Threat Log Summary</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="case_id">Associated Case</label>
+                        <select id="case_id" name="case_id" style="background: #0b1020;">
+                            <option value="">None</option>
+                            {% for c in cases %}
+                                <option value="{{ c.id }}" {% if report.case_id == c.id %}selected{% endif %}>
+                                    #{{ c.id }} - {{ c.case_title }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="alert_id">Linked Alert</label>
+                        <select id="alert_id" name="alert_id" style="background: #0b1020;">
+                            <option value="">None</option>
+                            {% for a in alerts %}
+                                <option value="{{ a.id }}" {% if report.alert_id == a.id %}selected{% endif %}>
+                                    #{{ a.id }} - {{ a.username }} ({{ a.platform }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <label for="investigation_id">Linked OSINT Workspace Scan</label>
+                <select id="investigation_id" name="investigation_id" style="background: #0b1020; margin-top: 10px;">
+                    <option value="">None</option>
+                    {% for i in investigations %}
+                        <option value="{{ i.id }}" {% if report.investigation_id == i.id %}selected{% endif %}>
+                            INV-#{{ i.id }} - {{ i.target }} ({{ i.target_type }})
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <label for="executive_summary" style="margin-top: 15px;">Executive Summary</label>
+                <textarea id="executive_summary" name="executive_summary" rows="4" style="background: #0b1020;">{{ report.executive_summary or '' }}</textarea>
+
+                <label for="findings">Tactical Findings</label>
+                <textarea id="findings" name="findings" rows="4" style="background: #0b1020; font-family: 'Share Tech Mono', monospace;">{{ report.findings or '' }}</textarea>
+
+                <label for="risk_assessment">Risk Assessment</label>
+                <textarea id="risk_assessment" name="risk_assessment" rows="3" style="background: #0b1020;">{{ report.risk_assessment or '' }}</textarea>
+
+                <label for="recommendations">Tear-Down Recommendations</label>
+                <textarea id="recommendations" name="recommendations" rows="3" style="background: #0b1020;">{{ report.recommendations or '' }}</textarea>
+
+                <label for="analyst_notes">Analyst Notes</label>
+                <textarea id="analyst_notes" name="analyst_notes" rows="3" style="background: #0b1020;">{{ report.analyst_notes or '' }}</textarea>
+
+                <button type="submit" style="width: 100%; margin-top: 20px;">💾 Save Report Modifications</button>
+            </form>
+        </div>
+        {% endif %}
+
+    </div>
+
+    <!-- Right Column: Metadata, Actions, and Timeline -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- Administrative Actions -->
+        <div class="panel" style="margin: 0;">
+            <h2>Brief Authorization Actions</h2>
+            <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 10px;">
+                {% if report.status == 'Draft' %}
+                    <form method="POST" action="{{ url_for('reports.submit_report', report_id=report.id) }}">
+                        <button type="submit" style="width: 100%; background: #3b82f6; color: white;">
+                            🚀 Submit for Admin Review
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if current_user.role == 'admin' %}
+                    {% if report.status == 'Submitted' %}
+                        <form method="POST" action="{{ url_for('reports.approve_report', report_id=report.id) }}">
+                            <button type="submit" style="width: 100%; background: #22c55e; color: white;">
+                                ✅ Approve & Publish Brief
+                            </button>
+                        </form>
+                    {% endif %}
+                    
+                    <form method="POST" action="{{ url_for('reports.archive_report', report_id=report.id) }}" 
+                          onclick="return confirm('Archive/Delete this report permanently?')">
+                        <button type="submit" style="width: 100%; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: #ef4444;">
+                            🗑️ Delete & Archive Brief
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if report.status == 'Approved' %}
+                    <p style="color: #22c55e; font-size: 13px; text-align: center; font-weight: 600; margin-top: 5px;">
+                        ✔ This briefing is approved and locked.
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Linked Objects Panel -->
+        <div class="panel" style="margin: 0;">
+            <h2>Case Connections</h2>
+            <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 10px;">
+                <!-- Associated Case -->
+                <div>
+                    <span style="font-size: 11px; color: #94a3b8; display: block; font-family: 'Share Tech Mono', monospace; text-transform: uppercase;">
+                        Associated Case File:
+                    </span>
+                    {% if case %}
+                        <a href="{{ url_for('cases.case_details', case_id=case.id) }}" style="font-weight: 700; font-size: 14px; display: block; margin-top: 4px;">
+                            📂 {{ case.case_title }} (#{{ case.id }})
+                        </a>
+                    {% else %}
+                        <span style="font-size: 13px; color: #64748b; font-style: italic; display: block; margin-top: 4px;">No linked case</span>
+                    {% endif %}
+                </div>
+
+                <!-- Linked Alert -->
+                <div>
+                    <span style="font-size: 11px; color: #94a3b8; display: block; font-family: 'Share Tech Mono', monospace; text-transform: uppercase;">
+                        Escalated From Alert:
+                    </span>
+                    {% if alert %}
+                        <a href="{{ url_for('alerts.alert_details', alert_id=alert.id) }}" style="font-weight: 700; font-size: 14px; display: block; margin-top: 4px;">
+                            🚨 {{ alert.platform }} - {{ alert.username }} (#{{ alert.id }})
+                        </a>
+                    {% else %}
+                        <span style="font-size: 13px; color: #64748b; font-style: italic; display: block; margin-top: 4px;">No linked alert</span>
+                    {% endif %}
+                </div>
+
+                <!-- Linked Investigation -->
+                <div>
+                    <span style="font-size: 11px; color: #94a3b8; display: block; font-family: 'Share Tech Mono', monospace; text-transform: uppercase;">
+                        Linked OSINT Lookup:
+                    </span>
+                    {% if investigation %}
+                        <a href="{{ url_for('investigation.view_investigation_details', inv_id=investigation.id) }}" style="font-weight: 700; font-size: 14px; display: block; margin-top: 4px;">
+                            🔍 INV-#{{ investigation.id }} - {{ investigation.target }}
+                        </a>
+                    {% else %}
+                        <span style="font-size: 13px; color: #64748b; font-style: italic; display: block; margin-top: 4px;">No linked OSINT query</span>
+                    {% endif %}
+                </div>
+
+                <div style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px; font-size: 12px; color: #94a3b8;">
+                    <div><strong>Brief Compiler:</strong> 🕵️ {{ report.created_by }}</div>
+                    <div style="margin-top: 4px;"><strong>Generated On:</strong> {{ report.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timeline Log -->
+        <div class="panel" style="margin: 0; display: flex; flex-direction: column;">
+            <h2>Briefing Security Logs</h2>
+            <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 10px; max-height: 250px; overflow-y: auto; padding-right: 5px;">
+                {% if timeline %}
+                    {% for entry in timeline %}
+                    <div style="border-left: 2px solid #00c8ff; padding-left: 10px; font-size: 13px; position: relative;">
+                        <span style="font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #00c8ff; display: block;">
+                            {{ entry.activity_type | upper }} - {{ entry.timestamp.strftime('%H:%M:%S') }}
+                        </span>
+                        <p style="color: #cbd5e1; margin-top: 3px; font-size: 12px; line-height: 1.4;">{{ entry.description }}</p>
+                        <span style="font-size: 10px; color: #64748b; display: block; margin-top: 2px;">Operator: 🕵️ {{ entry.operator }}</span>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="color: #64748b; font-style: italic; font-size: 12px;">No activity logs recorded for this report.</p>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}

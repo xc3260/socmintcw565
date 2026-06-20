@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}Investigation #{{ investigation.id }} Details - SOCMINT Platform{% endblock %}
+
+{% block page_title %}🔍 OSINT Scanner Session: ID #{{ investigation.id }}{% endblock %}
+{% block page_subtitle %}Review query results, modify scanner status, add discovery logs, and inspect linked cases.{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 20px;">
+    <a href="{{ url_for('investigation.investigation') }}">← Back to OSINT Workspace</a>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 2.5fr; gap: 25px; margin-bottom: 30px;">
+    
+    <!-- Left Column: Status & Operational Controls -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- Metadata Overview Card -->
+        <div class="panel" style="margin: 0; display: flex; flex-direction: column; gap: 15px;">
+            <h2 style="border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px; margin-bottom: 5px;">Recon Parameters</h2>
+            
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Target Search Query</span>
+                <strong style="color: #00c8ff; font-size: 16px; font-family: 'Share Tech Mono', monospace;">{{ investigation.target }}</strong>
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Scan Category</span>
+                <span style="color: white; font-weight: 500;">{{ investigation.target_type }} Scan</span>
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Priority Tier</span>
+                <span style="color: white; font-weight: 500;">{{ investigation.priority }}</span>
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Execution Status</span>
+                {% if investigation.status == 'Pending' %}
+                    <span style="color: #cbd5e1;">● Pending Queue</span>
+                {% elif investigation.status == 'Active' %}
+                    <span class="status-running">● Active scanning</span>
+                {% else %}
+                    <span class="status-complete">● Completed</span>
+                {% endif %}
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Lead Investigator</span>
+                <strong style="color: white;">🕵️ {{ investigation.assigned_officer or 'Unassigned' }}</strong>
+            </div>
+
+            <div>
+                <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: bold; display: block;">Initialized Date</span>
+                <span style="color: white; font-size: 14px;">{{ investigation.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+            </div>
+        </div>
+
+        <!-- Controls Panel -->
+        <div class="panel" style="margin: 0;">
+            <h2>Scanner Controls</h2>
+            
+            {% if current_user.role == 'admin' or investigation.assigned_officer == current_user.username %}
+            <form method="POST" action="{{ url_for('investigation.update_status', inv_id=investigation.id) }}">
+                <label for="status">Modify Scanner State</label>
+                <select name="status" id="status">
+                    <option value="Pending" {% if investigation.status == 'Pending' %}selected{% endif %}>Pending Queue</option>
+                    <option value="Active" {% if investigation.status == 'Active' %}selected{% endif %}>Active Scan</option>
+                    <option value="Completed" {% if investigation.status == 'Completed' %}selected{% endif %}>Completed (Compile findings)</option>
+                </select>
+
+                <label for="priority">Query Priority</label>
+                <select name="priority" id="priority" {% if current_user.role != 'admin' %}disabled{% endif %}>
+                    <option value="Low" {% if investigation.priority == 'Low' %}selected{% endif %}>Low</option>
+                    <option value="Medium" {% if investigation.priority == 'Medium' %}selected{% endif %}>Medium</option>
+                    <option value="High" {% if investigation.priority == 'High' %}selected{% endif %}>High</option>
+                    <option value="Critical" {% if investigation.priority == 'Critical' %}selected{% endif %}>Critical</option>
+                </select>
+                
+                <button type="submit" style="width: 100%; margin-top: 15px;">💾 Save Scanner State</button>
+            </form>
+            {% else %}
+            <p style="color: #94a3b8; font-size: 13px; text-align: center; font-style: italic;">Access restricted. Only assigned operators can modify scanner state.</p>
+            {% endif %}
+
+            {% if current_user.role == 'admin' %}
+            <hr style="border-color: rgba(255,255,255,0.08); margin: 20px 0;">
+            
+            <!-- Admin Reassign Officer -->
+            <form method="POST" action="{{ url_for('investigation.assign_investigation', inv_id=investigation.id) }}">
+                <label for="assigned_officer">Reassign Lead Analyst</label>
+                <select name="assigned_officer" id="assigned_officer">
+                    {% for off in officers %}
+                        <option value="{{ off.username }}" {% if investigation.assigned_officer == off.username %}selected{% endif %}>
+                            🕵️ {{ off.username }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <button type="submit" style="width: 100%; margin-top: 10px; background: #8b5cf6; color: white;">🔑 Reassign Lead</button>
+            </form>
+            {% endif %}
+        </div>
+
+    </div>
+
+    <!-- Right Column: Findings console, Notes logs, timelines, related maps -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- Scanners Outputs -->
+        <div class="panel" style="margin: 0;">
+            <h2>OSINT Node Findings Logs Output</h2>
+            <div class="results-box" style="min-height: 250px; margin-top: 15px;">
+                {% if investigation.results_json %}
+                    <pre style="margin: 0; color: #a7f3d0; white-space: pre-wrap; word-wrap: break-word; font-family: 'Share Tech Mono', monospace; font-size: 13px; line-height: 1.5;">{{ investigation.results_json }}</pre>
+                {% else %}
+                    <span style="color: #94a3b8; font-style: italic; font-size: 14px;">Scanner currently in Pending/Active queue. Move status parameters to 'Completed' to compile simulated OSINT telemetry...</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Mapped targets alerts/cases cards -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <!-- Mapped alert card -->
+            <div class="panel" style="margin: 0;">
+                <h2>Associated Alert Signal</h2>
+                {% if alert %}
+                <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <strong style="color: white; display: block; font-size: 14px;">#{{ alert.id }} - {{ alert.alert_type }}</strong>
+                        <span style="font-size: 12px; color: #94a3b8; display: block; margin-top: 2px;">Target: {{ alert.username }} on {{ alert.platform }}</span>
+                    </div>
+                    <a href="{{ url_for('alerts.alert_details', alert_id=alert.id) }}" class="btn-view">Inspect</a>
+                </div>
+                {% else %}
+                <p style="color: #94a3b8; font-size: 13px; font-style: italic; margin-top: 10px;">No alert linked to this query session.</p>
+                {% endif %}
+            </div>
+
+            <!-- Mapped case card -->
+            <div class="panel" style="margin: 0;">
+                <h2>Associated Case File</h2>
+                {% if case %}
+                <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <strong style="color: white; display: block; font-size: 14px;">Case #{{ case.id }} - {{ case.case_title }}</strong>
+                        <span style="font-size: 12px; color: #94a3b8; display: block; margin-top: 2px;">Assigned: {{ case.assigned_officer }}</span>
+                    </div>
+                    <a href="{{ url_for('cases.case_details', case_id=case.id) }}" class="btn-view">Inspect</a>
+                </div>
+                {% else %}
+                <p style="color: #94a3b8; font-size: 13px; font-style: italic; margin-top: 10px;">No case linked to this query session.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Note Log addition Form & Timeline Logs -->
+        <div class="panel" style="margin: 0;">
+            <h2>Add Discovery Log Comment Note</h2>
+            <form method="POST" action="{{ url_for('investigation.add_note', inv_id=investigation.id) }}" style="margin-bottom: 20px; display: flex; gap: 10px;">
+                <input type="text" name="note_text" placeholder="Type comments notes..." required style="background: #0b1020; margin: 0; flex: 1;">
+                <button type="submit" style="flex-shrink: 0;">✍️ Log Note</button>
+            </form>
+
+            <h2>Scanner Actions Timeline Logs</h2>
+            <div class="timeline" style="margin-top: 15px; display: flex; flex-direction: column; gap: 15px;">
+                {% if timeline %}
+                    {% for item in timeline %}
+                    <div style="display: flex; gap: 15px; border-left: 2px solid #00c8ff; padding-left: 15px; position: relative;">
+                        <span style="position: absolute; left: -6px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: #00c8ff; box-shadow: 0 0 8px #00c8ff;"></span>
+                        <div style="flex: 1; display: flex; justify-content: space-between;">
+                            <div>
+                                <strong style="color: #ffffff; display: block; font-size: 14px;">{{ item.activity_type }}</strong>
+                                <p style="color: #cbd5e1; font-size: 13.5px; margin-top: 4px; line-height: 1.4;">{{ item.description }}</p>
+                            </div>
+                            <div style="text-align: right; font-size: 11px; color: #94a3b8; flex-shrink: 0; margin-left: 15px;">
+                                <span>🕵️ {{ item.operator }}</span>
+                                <span style="display: block; margin-top: 2px; font-family: 'Share Tech Mono', monospace;">{{ item.timestamp.strftime('%Y-%m-%d %H:%M') }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="color: #94a3b8; font-style: italic; font-size: 13px;">No activities recorded on timeline yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}

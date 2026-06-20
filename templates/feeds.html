@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}Threat Feeds - SOCMINT Platform{% endblock %}
+
+{% block page_title %}📡 Threat Intelligence Feeds Console{% endblock %}
+{% block page_subtitle %}Synchronize external intel APIs, ingest threat feeds (CSV/JSON), and monitor IOC ingestion streams.{% endblock %}
+
+{% block content %}
+<div class="split-grid">
+    
+    <!-- Feed Ingestion Side panels -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+        
+        <!-- API URL Import Form -->
+        <div class="panel" style="margin: 0;">
+            <h2>Register API Feed Endpoint</h2>
+            <form method="POST" action="{{ url_for('feeds.import_url') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                
+                <label for="feed_name">Feed Provider Name</label>
+                <input type="text" id="feed_name" name="feed_name" placeholder="e.g. AlienVault OTX / URLhaus" required style="background: #080c16;">
+                
+                <label for="feed_url">REST API Endpoint URL</label>
+                <input type="url" id="feed_url" name="feed_url" placeholder="https://api.example.com/v1/indicators" required style="background: #080c16; margin-bottom: 15px;">
+                
+                <button type="submit" style="width: 100%;">📡 Synchronize REST Endpoint</button>
+            </form>
+        </div>
+
+        <!-- File Upload Form -->
+        <div class="panel" style="margin: 0;">
+            <h2>Ingest File Payload</h2>
+            <form method="POST" action="{{ url_for('feeds.import_file') }}" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                
+                <label for="file_feed_name">Label Identifier</label>
+                <input type="text" id="file_feed_name" name="feed_name" placeholder="e.g. Incident #408 CSV Export" required style="background: #080c16;">
+                
+                <label for="feed_file">Intelligence Source File (.csv, .json)</label>
+                <input type="file" id="feed_file" name="feed_file" accept=".csv,.json" required style="background: #080c16; padding: 10px; margin-bottom: 15px;">
+                
+                <button type="submit" style="width: 100%;">📤 Parse & Ingest File</button>
+            </form>
+        </div>
+        
+    </div>
+
+    <!-- Feeds List / Status Panel -->
+    <div class="table-card" style="margin: 0; align-self: start;">
+        <h2>Registered Intelligence Sources</h2>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Feed Source Name</th>
+                        <th>Type</th>
+                        <th>Source Location</th>
+                        <th>Status</th>
+                        <th>IOCs Ingested</th>
+                        <th>Last Synced</th>
+                        <th>Operations</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if feeds %}
+                        {% for feed in feeds %}
+                        <tr>
+                            <td>
+                                <strong style="color: white; font-size: 14px;">📡 {{ feed.feed_name }}</strong>
+                            </td>
+                            <td>
+                                <span style="font-size: 11px; background: rgba(0, 200, 255, 0.05); color: #00c8ff; border: 1px solid rgba(0, 200, 255, 0.2); border-radius: 4px; padding: 2px 6px; font-weight: bold; font-family: 'Share Tech Mono', monospace;">
+                                    {{ feed.feed_type }}
+                                </span>
+                            </td>
+                            <td>
+                                <div style="font-size: 12px; color: var(--text-muted); max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{ feed.feed_url }}">
+                                    {{ feed.feed_url }}
+                                </div>
+                            </td>
+                            <td>
+                                {% if feed.status == 'Active' %}
+                                    <span style="color: #22c55e; font-weight: bold; font-size: 13px;">● Connected</span>
+                                {% elif feed.status == 'Inactive' %}
+                                    <span style="color: var(--text-muted); font-weight: bold; font-size: 13px;">● Inactive</span>
+                                {% else %}
+                                    <span style="color: #ef4444; font-weight: bold; font-size: 13px;">● Failed</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <strong style="font-family: 'Share Tech Mono', monospace; font-size: 13px; color: #00c8ff;">
+                                    {{ feed.count_imported | numberFormat }}
+                                </strong>
+                            </td>
+                            <td>
+                                <span style="font-size: 12px; color: var(--text-muted);">
+                                    {% if feed.last_synchronized %}
+                                        {{ feed.last_synchronized.strftime('%Y-%m-%d %H:%M:%S') }}
+                                    {% else %}
+                                        Never
+                                    {% endif %}
+                                </span>
+                            </td>
+                            <td>
+                                {% if feed.feed_url and not feed.feed_url.startswith('Uploaded File:') %}
+                                <form method="POST" action="{{ url_for('feeds.sync_feed', feed_id=feed.id) }}" style="margin: 0;">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn-view" style="padding: 4px 8px; font-size: 11px;">
+                                        Sync Now
+                                    </button>
+                                </form>
+                                {% else %}
+                                <span style="font-size: 11px; color: var(--text-muted); font-style: italic;">Static Upload</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: var(--text-muted); font-style: italic; padding: 30px;">
+                                No external threat intelligence feeds registered yet. Ingest via URL or file upload on the left.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

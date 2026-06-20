@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Intelligence Analytics - SOCMINT Platform{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block page_title %}📈 Threat Intelligence Analytics{% endblock %}
+{% block page_subtitle %}Deep metrics summaries, scam distribution profiles, and resolution speed audits.{% endblock %}
+
+{% block content %}
+<!-- Intelligence Metrics Cards -->
+<div class="cards">
+    <div class="card">
+        <h3>Total Alarms Received</h3>
+        <h1>{{ total_alerts }}</h1>
+    </div>
+    
+    <div class="card">
+        <h3>Resolved Cases</h3>
+        <h1 style="color: #22c55e;">{{ resolved_cases }}</h1>
+    </div>
+    
+    <div class="card">
+        <h3>OSINT Target Lookups</h3>
+        <h1>{{ investigations_count }}</h1>
+    </div>
+    
+    <div class="card">
+        <h3>Average Platform Risk</h3>
+        <h1 style="color: #00c8ff;">{{ avg_risk }}%</h1>
+    </div>
+</div>
+
+<!-- Alert trends line visualization -->
+<div class="chart-card">
+    <h2>Weekly Ingestion Frequencies Trends</h2>
+    <div class="chart-container">
+        <canvas id="alertsChart"></canvas>
+    </div>
+</div>
+
+<!-- Scam Category and volume grids -->
+<div class="chart-grid">
+    <div class="chart-card" style="margin-bottom: 0;">
+        <h2>Threat Severity Distributions</h2>
+        <div class="chart-container">
+            <canvas id="pieChart"></canvas>
+        </div>
+    </div>
+    
+    <div class="chart-card" style="margin-bottom: 0;">
+        <h2>Active OSINT Queries Categories</h2>
+        <div class="chart-container">
+            <canvas id="barChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Additional Analytics Charts Grid -->
+<div class="chart-grid" style="margin-top: 25px;">
+    <div class="chart-card" style="margin-bottom: 0;">
+        <h2>Telegram Threat Breakdown</h2>
+        <div class="chart-container">
+            <canvas id="telegramChart"></canvas>
+        </div>
+    </div>
+    
+    <div class="chart-card" style="margin-bottom: 0;">
+        <h2>Cases Status Distribution</h2>
+        <div class="chart-container">
+            <canvas id="casesChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div style="margin-top: 25px;"></div>
+
+<!-- Officer Incident Mappings Table -->
+<div class="table-card">
+    <h2>Active Officers Incident Mappings</h2>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Lead Officer</th>
+                    <th>Associated Case Files</th>
+                    <th>Performance Tier</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if officer_cases %}
+                    {% for name, count in officer_cases %}
+                    <tr>
+                        <td><strong>🕵️ Officer: {{ name }}</strong></td>
+                        <td>
+                            <span style="background: rgba(0,200,255,0.1); border: 1px solid rgba(0,200,255,0.2); color: #00c8ff; font-family: 'Share Tech Mono', monospace; font-size: 13px; padding: 4px 10px; border-radius: 4px;">
+                                {{ count }} Case(s) Assigned
+                            </span>
+                        </td>
+                        <td>
+                            {% if count >= 3 %}
+                                <strong style="color: #ef4444;">HIGH LOAD</strong>
+                            {% else %}
+                                <strong style="color: #22c55e;">NORMAL LOAD</strong>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="3" style="text-align: center; color: #94a3b8;">No officers assigned to active cases.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    window.severityData = {{ severities | tojson }};
+    window.invTypesData = {{ inv_types | tojson }};
+    window.reportStatusesData = {{ report_statuses | tojson }};
+    window.telegramCategoriesData = {{ telegram_categories | tojson }};
+    window.casePrioritiesData = {{ case_priorities | tojson }};
+    window.caseStatusesData = {{ case_statuses | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}Alerts Center - SOCMINT Platform{% endblock %}
+
+{% block page_title %}🚨 Active Alerts Queue{% endblock %}
+{% block page_subtitle %}Ingest manuals threat data, assign incidents, and review escalated attack vectors.{% endblock %}
+
+{% block content %}
+<!-- Incidents Summary Cards -->
+<div class="cards">
+    <div class="card">
+        <h3>Total Logged Incidents</h3>
+        <h1>{{ total_alerts }}</h1>
+    </div>
+    
+    <div class="card">
+        <h3>New Alerts</h3>
+        <h1 style="color: #00c8ff;">{{ open_alerts }}</h1>
+    </div>
+    
+    <div class="card">
+        <h3>Escalated Threats</h3>
+        <h1 class="high">{{ escalated_alerts }}</h1>
+    </div>
+</div>
+
+<div class="split-grid">
+    
+    <!-- Log Alert Form -->
+    <div class="panel" style="margin: 0; align-self: start;">
+        <h2>Manual Threat Intake</h2>
+        <form method="POST" action="{{ url_for('alerts.create_alert') }}">
+            <label for="platform">Source Platform</label>
+            <select id="platform" name="platform">
+                <option value="Telegram">Telegram Channel</option>
+                <option value="Twitter">Twitter/X Profile</option>
+                <option value="Discord">Discord Server</option>
+                <option value="WhatsApp">WhatsApp Chat</option>
+                <option value="Manual Log">Manual Entry</option>
+            </select>
+            
+            <label for="username">Target User Handle</label>
+            <input type="text" id="username" name="username" placeholder="e.g. @broker_scam" required style="background: #0b1020;">
+            
+            <label for="alert_type">Scam Classification</label>
+            <input type="text" id="alert_type" name="alert_type" placeholder="e.g. Phishing / Crypto Giveaway" required style="background: #0b1020;">
+
+            <label for="severity">Initial Severity</label>
+            <select id="severity" name="severity">
+                <option value="Low">Low</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="High">High</option>
+                <option value="Critical">Critical</option>
+            </select>
+
+            <label for="raw_message">Raw Payload/Message Content</label>
+            <textarea id="raw_message" name="raw_message" placeholder="Paste full message payload or incident details here..." style="background: #0b1020; height: 100px; width: 100%; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; color: white; padding: 12px; outline: none; margin-bottom: 15px; font-size: 14px; font-family: inherit;"></textarea>
+
+            <button type="submit" style="width: 100%;">🚨 Log Threat Signal</button>
+        </form>
+    </div>
+
+    <!-- Filters & Alerts Queue List -->
+    <div style="display: flex; flex-direction: column; gap: 20px;">
+        
+        <!-- Filters panel -->
+        <div class="panel" style="margin: 0; padding: 15px 20px;">
+            <form method="GET" action="{{ url_for('alerts.alerts') }}" style="display: flex; gap: 15px; flex-wrap: wrap; margin: 0;">
+                <div style="flex: 1; min-width: 130px;">
+                    <select name="platform" onchange="this.form.submit()">
+                        <option value="All" {% if request.args.get('platform') == 'All' %}selected{% endif %}>All Sources</option>
+                        <option value="Telegram" {% if request.args.get('platform') == 'Telegram' %}selected{% endif %}>Telegram</option>
+                        <option value="Twitter" {% if request.args.get('platform') == 'Twitter' %}selected{% endif %}>Twitter</option>
+                        <option value="Discord" {% if request.args.get('platform') == 'Discord' %}selected{% endif %}>Discord</option>
+                        <option value="WhatsApp" {% if request.args.get('platform') == 'WhatsApp' %}selected{% endif %}>WhatsApp</option>
+                    </select>
+                </div>
+                <div style="flex: 1; min-width: 130px;">
+                    <select name="severity" onchange="this.form.submit()">
+                        <option value="All" {% if request.args.get('severity') == 'All' %}selected{% endif %}>All Severities</option>
+                        <option value="Low" {% if request.args.get('severity') == 'Low' %}selected{% endif %}>Low</option>
+                        <option value="Medium" {% if request.args.get('severity') == 'Medium' %}selected{% endif %}>Medium</option>
+                        <option value="High" {% if request.args.get('severity') == 'High' %}selected{% endif %}>High</option>
+                        <option value="Critical" {% if request.args.get('severity') == 'Critical' %}selected{% endif %}>Critical</option>
+                    </select>
+                </div>
+                <div style="flex: 1; min-width: 130px;">
+                    <select name="status" onchange="this.form.submit()">
+                        <option value="All" {% if request.args.get('status') == 'All' %}selected{% endif %}>All Statuses</option>
+                        <option value="New" {% if request.args.get('status') == 'New' %}selected{% endif %}>New</option>
+                        <option value="Assigned" {% if request.args.get('status') == 'Assigned' %}selected{% endif %}>Assigned</option>
+                        <option value="Investigating" {% if request.args.get('status') == 'Investigating' %}selected{% endif %}>Investigating</option>
+                        <option value="Escalated" {% if request.args.get('status') == 'Escalated' %}selected{% endif %}>Escalated</option>
+                        <option value="Converted To Case" {% if request.args.get('status') == 'Converted To Case' %}selected{% endif %}>Converted To Case</option>
+                        <option value="Closed" {% if request.args.get('status') == 'Closed' %}selected{% endif %}>Closed</option>
+                    </select>
+                </div>
+            </form>
+        </div>
+
+        <!-- Alerts list table -->
+        <div class="table-card" style="margin: 0; flex: 1;">
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Alert ID</th>
+                            <th>Source</th>
+                            <th>Target Username</th>
+                            <th>Scam Type</th>
+                            <th>Risk Score</th>
+                            <th>Severity</th>
+                            <th>Status</th>
+                            <th>Operations</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if alerts %}
+                            {% for alert in alerts %}
+                            <tr>
+                                <td>#{{ alert.id }}</td>
+                                <td><strong>{{ alert.platform }}</strong></td>
+                                <td>{{ alert.username }}</td>
+                                <td>{{ alert.alert_type }}</td>
+                                <td>
+                                    <span style="font-family: 'Share Tech Mono', monospace; font-weight: bold; color: #00c8ff;">{{ alert.risk_score }}%</span>
+                                </td>
+                                <td>
+                                    {% if alert.severity == 'Critical' %}
+                                        <span class="severity-critical">CRITICAL</span>
+                                    {% elif alert.severity == 'High' %}
+                                        <span class="severity-high">HIGH</span>
+                                    {% elif alert.severity == 'Medium' %}
+                                        <span class="severity-medium">MEDIUM</span>
+                                    {% else %}
+                                        <span class="severity-low">LOW</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if alert.status == 'New' %}
+                                        <span style="color: #00c8ff; font-weight: bold;">● New</span>
+                                    {% elif alert.status == 'Assigned' %}
+                                        <span style="color: #cbd5e1;">● Assigned</span>
+                                    {% elif alert.status == 'Investigating' %}
+                                        <span class="status-investigating">● Investigating</span>
+                                    {% elif alert.status == 'Resolved' or alert.status == 'Closed' %}
+                                        <span class="status-complete">● Closed</span>
+                                    {% elif alert.status == 'Escalated' %}
+                                        <span class="status-open">● Escalated</span>
+                                    {% else %}
+                                        <span style="color: #c084fc; font-weight: bold;">● Case Converted</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('alerts.alert_details', alert_id=alert.id) }}" class="btn-view">Inspect</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="8" style="text-align: center; color: #94a3b8;">No alerts registered mapping criteria.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,1975 @@
+{% extends "base.html" %}
+
+{% block title %}Case #{{ case.id }} Portfolio - SOCMINT Platform{% endblock %}
+
+{% block extra_head %}
+<!-- Load Vis.js Standalone for network maps -->
+<script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+<style>
+    @keyframes pulseDot {
+        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 200, 255, 0.7); }
+        70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(0, 200, 255, 0); }
+        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 200, 255, 0); }
+    }
+    .pulse-glowing-dot {
+        animation: pulseDot 1.6s infinite;
+    }
+</style>
+{% endblock %}
+
+{% block page_title %}📂 Case File Inspector: ID #{{ case.id }}{% endblock %}
+{% block page_subtitle %}Review analyst briefing logs, attach evidence files, reassign operators, and review case history timelines.{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <a href="{{ url_for('cases.cases') }}">← Back to Cases Manager</a>
+    
+    <!-- Action: Compile Case Briefing Report -->
+    <div style="display: flex; gap: 10px;">
+        <a href="{{ url_for('reports.reports', case_id=case.id) }}" class="btn-assign" style="padding: 10px 20px; border-radius: 6px; font-size: 14px; text-decoration: none; display: flex; align-items: center; gap: 8px;">
+            📑 Compile Custom Report
+        </a>
+        <a href="{{ url_for('cases.case_report_export', case_id=case.id) }}" target="_blank" class="btn-view" style="padding: 10px 20px; border-radius: 6px; font-size: 14px; text-decoration: none; display: flex; align-items: center; gap: 8px;">
+            🖨️ Briefing Report (Print View)
+        </a>
+    </div>
+</div>
+
+<!-- Case Header Status -->
+<div class="cards">
+    <div class="card" style="padding: 15px 20px; min-height: 80px;">
+        <h3 style="font-size: 11px;">Current Status</h3>
+        <h1 style="font-size: 24px; color: {% if case.status == 'Closed' %}#22c55e{% elif case.status == 'Open' %}#ef4444{% else %}#facc15{% endif %};">
+            ● {{ case.status }}
+        </h1>
+    </div>
+    <div class="card" style="padding: 15px 20px; min-height: 80px;">
+        <h3 style="font-size: 11px;">Case Priority</h3>
+        <h1 style="font-size: 24px; color: #00c8ff;">{{ case.priority }}</h1>
+    </div>
+    <div class="card" style="padding: 15px 20px; min-height: 80px;">
+        <h3 style="font-size: 11px;">Risk Score</h3>
+        <h1 style="font-size: 24px; color: #ef4444; font-family: 'Share Tech Mono', monospace;">
+            {{ risk_score }} / 100
+        </h1>
+        <span style="font-size: 10px; color: var(--text-muted); cursor: help; text-decoration: underline;" title="{% for sig in risk_breakdown %}{{ sig }}&#10;{% endfor %}">Hover for details</span>
+    </div>
+    <div class="card" style="padding: 15px 20px; min-height: 80px;">
+        <h3 style="font-size: 11px;">Lead Investigator</h3>
+        <h1 style="font-size: 24px; color: #ffffff;">🕵️ {{ case.assigned_officer or 'Unassigned' }}</h1>
+    </div>
+    <div class="card" style="padding: 15px 20px; min-height: 80px;">
+        <h3 style="font-size: 11px;">Creation Date</h3>
+        <h1 style="font-size: 24px; color: #cbd5e1; font-family: 'Share Tech Mono', monospace;">
+            {{ case.created_at.strftime('%Y-%m-%d') }}
+        </h1>
+    </div>
+</div>
+
+<div class="split-grid">
+    
+    <!-- Left Column: Case Parameters Configuration & Related Cases Warnings -->
+    <div style="display: flex; flex-direction: column; gap: 20px; align-self: start;">
+        <div class="panel" style="margin: 0; width: 100%;">
+            {% if current_user.role == 'admin' or case.assigned_officer == current_user.username %}
+            <h2>Update Case Parameters</h2>
+            <form method="POST" action="{{ url_for('cases.update_status', case_id=case.id) }}">
+                
+                <label for="status">Case Status</label>
+                <select id="status" name="status">
+                    <option value="Open" {% if case.status == 'Open' %}selected{% endif %}>Open</option>
+                    <option value="Assigned" {% if case.status == 'Assigned' %}selected{% endif %}>Assigned</option>
+                    <option value="Investigating" {% if case.status == 'Investigating' %}selected{% endif %}>Investigating</option>
+                    <option value="Awaiting Review" {% if case.status == 'Awaiting Review' %}selected{% endif %}>Awaiting Review</option>
+                    <option value="Closed" {% if case.status == 'Closed' %}selected{% endif %}>Closed</option>
+                </select>
+                
+                <label for="priority">Priority Tier</label>
+                <select id="priority" name="priority" {% if current_user.role != 'admin' %}disabled{% endif %}>
+                    <option value="Low" {% if case.priority == 'Low' %}selected{% endif %}>Low</option>
+                    <option value="Medium" {% if case.priority == 'Medium' %}selected{% endif %}>Medium</option>
+                    <option value="High" {% if case.priority == 'High' %}selected{% endif %}>High</option>
+                    <option value="Critical" {% if case.priority == 'Critical' %}selected{% endif %}>Critical</option>
+                </select>
+                
+                <label for="assigned_officer">Assigned Lead</label>
+                <select id="assigned_officer" name="assigned_officer" {% if current_user.role != 'admin' %}disabled{% endif %}>
+                    <option value="">Unassigned</option>
+                    {% for off in officers %}
+                        <option value="{{ off.username }}" {% if case.assigned_officer == off.username %}selected{% endif %}>
+                            🕵️ {{ off.username }}
+                        </option>
+                    {% endfor %}
+                </select>
+                
+                {% if current_user.role != 'admin' %}
+                <p style="color: #94a3b8; font-size: 11px; margin-top: 8px; font-style: italic;">
+                    ⚠️ Priority and Lead Officer modifications are locked for standard operators.
+                </p>
+                {% endif %}
+                
+                <button type="submit" style="width: 100%; margin-top: 15px;">💾 Save Parameters</button>
+            </form>
+            {% elif not case.assigned_officer %}
+            <h2>Case Operations</h2>
+            <form method="POST" action="{{ url_for('cases.claim_case', case_id=case.id) }}">
+                <p style="color: #cbd5e1; font-size: 13.5px; margin-bottom: 15px; line-height: 1.5;">
+                    This case file is currently unassigned. Claim this file to take lead on the investigation.
+                </p>
+                <button type="submit" class="btn-assign" style="width: 100%; border: none; padding: 12px; font-weight: bold; cursor: pointer; text-align: center;">
+                    ⚡ Claim Case File
+                </button>
+            </form>
+            {% else %}
+            <h2>Case Lead Analyst</h2>
+            <div style="background: rgba(255,255,255,0.02); padding: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); text-align: center; margin-top: 10px;">
+                <span style="font-size: 24px; display: block; margin-bottom: 8px;">🕵️</span>
+                <strong style="color: #ffffff; display: block;">{{ case.assigned_officer }}</strong>
+                <span style="color: #94a3b8; font-size: 12px; display: block; margin-top: 4px;">Lead Investigator In-Charge</span>
+            </div>
+            {% endif %}
+
+            {% if current_user.role == 'admin' %}
+            <hr style="border-color: rgba(255,255,255,0.08); margin: 20px 0;">
+
+            <h2>Link Alert to Case</h2>
+            <form method="POST" action="{{ url_for('cases.link_alert', case_id=case.id) }}">
+                <label for="alert_id">Choose Unlinked Alert</label>
+                <select id="alert_id" name="alert_id">
+                    <option value="">Select Alert...</option>
+                    {% for unlinked_alert in unlinked_alerts %}
+                        <option value="{{ unlinked_alert.id }}">
+                            #{{ unlinked_alert.id }} - {{ unlinked_alert.alert_type }} ({{ unlinked_alert.username }})
+                        </option>
+                    {% endfor %}
+                </select>
+                <button type="submit" style="width: 100%; margin-top: 10px; background: #8b5cf6; color: white;">➕ Link Threat Signal</button>
+            </form>
+
+            <hr style="border-color: rgba(255,255,255,0.08); margin: 20px 0;">
+            
+            {% if case.status == 'Closed' %}
+            <form method="POST" action="{{ url_for('cases.reopen_case', case_id=case.id) }}" style="margin-bottom: 15px;">
+                <button type="submit" class="status-pending" style="width: 100%; background: rgba(59, 130, 246, 0.15); border: 1px solid #3b82f6; padding: 12px; font-weight: bold; color: #60a5fa; cursor: pointer;">
+                    🔄 Reopen Case File
+                </button>
+            </form>
+            {% else %}
+            <form method="POST" action="{{ url_for('cases.close_case', case_id=case.id) }}" style="margin-bottom: 15px;">
+                <button type="submit" class="status-complete" style="width: 100%; background: rgba(34, 197, 94, 0.15); border: 1px solid #22c55e; padding: 12px; font-weight: bold; cursor: pointer; color: #4ade80;">
+                    ✅ Resolve & Close Case
+                </button>
+            </form>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('cases.delete_case', case_id=case.id) }}" onsubmit="return confirm('WARNING: Are you sure you want to permanently delete this case? All case notes, evidence records, and custom reports will be deleted. Linked alerts will be unlinked.');">
+                <button type="submit" style="width: 100%; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; padding: 12px; font-weight: bold; color: #f87171; cursor: pointer;">
+                    🚨 Delete Case File (Permanent)
+                </button>
+            </form>
+            {% endif %}
+        </div>
+
+        <!-- Related Cases (Duplicate Detection) Warnings -->
+        {% if related_cases %}
+        <div class="panel" style="margin: 0; width: 100%; border-left: 4px solid #ef4444; background: rgba(239, 68, 68, 0.02);">
+            <h3 style="color: #f87171; font-size: 14px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                ⚠️ Related / Duplicate Cases
+            </h3>
+            <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 12px; line-height: 1.4;">
+                The following investigations share common intelligence indicators with this case:
+            </p>
+            <ul style="margin: 0; padding-left: 15px; font-size: 12px; display: flex; flex-direction: column; gap: 8px;">
+                {% for item in related_cases %}
+                <li>
+                    <a href="{{ url_for('cases.case_details', case_id=item.case.id) }}" style="color: #f87171; font-weight: bold;">
+                        Case #{{ item.case.id }}
+                    </a>: {{ item.reason }}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Right Column: Interactive Multi-Tab Operations Workspace -->
+    <div style="display: flex; flex-direction: column; gap: 20px;">
+        
+        <!-- Tab Selectors -->
+        <div style="display: flex; border-bottom: 2px solid rgba(255,255,255,0.08); gap: 5px; flex-wrap: wrap;">
+            <button class="tab-btn active" onclick="switchTab(event, 'tab-overview')">Overview</button>
+            <button class="tab-btn" onclick="switchTab(event, 'tab-copilot')">🤖 AI Copilot</button>
+            <button class="tab-btn" onclick="switchTab(event, 'tab-notes')">Analyst Notes ({{ notes | length }})</button>
+            <button class="tab-btn" onclick="switchTab(event, 'tab-evidence')">Digital Evidence ({{ evidence | length }})</button>
+            <button class="tab-btn" onclick="switchTab(event, 'tab-indicators')">Forensic Indicators ({{ indicators | length }})</button>
+            <button class="tab-btn" onclick="switchTab(event, 'tab-graph')">Relationship Graph</button>
+            <button class="tab-btn" onclick="switchTab(event, 'tab-alerts')">Linked Alarms ({{ case.alerts | length }})</button>
+            <button class="tab-btn" onclick="switchTab(event, 'tab-timeline')">Audit Timeline</button>
+            <button class="tab-btn" onclick="switchTab(event, 'tab-osint')">🛠️ OSINT Scans ({{ case.tool_executions | length }})</button>
+            <button class="tab-btn" onclick="switchTab(event, 'tab-youtube')">📹 YouTube Intel ({{ case.youtube_analyses | length }})</button>
+        </div>
+
+        <!-- Tab Content: Overview -->
+        <div id="tab-overview" class="tab-content active panel" style="margin: 0;">
+            <h2>Intel Briefing Summary</h2>
+            <p style="color: #cbd5e1; line-height: 1.7; font-size: 15px; margin-top: 15px; white-space: pre-wrap; margin-bottom: 25px;">{{ case.description or 'No analyst briefing details loaded for this case.' }}</p>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; border-top: 1px solid var(--topbar-border); padding-top: 20px;">
+                <div>
+                    <h3 style="font-size: 15px; color: var(--text-title); margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+                        🛡️ Active Risk Signals
+                    </h3>
+                    <ul style="margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.6; color: var(--text-muted);">
+                        {% for signal in risk_breakdown %}
+                            <li>{{ signal }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                <div>
+                    <h3 style="font-size: 15px; color: var(--text-title); margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+                        🔗 Linked Investigations
+                    </h3>
+                    {% if related_cases %}
+                        <ul style="margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.6;">
+                            {% for item in related_cases %}
+                                <li>
+                                    <a href="{{ url_for('cases.case_details', case_id=item.case.id) }}">Case #{{ item.case.id }}</a>: {{ item.reason }}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p style="color: var(--text-muted); font-size: 13px; font-style: italic;">No related cases detected sharing similar indicators.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab Content: AI Copilot -->
+        <div id="tab-copilot" class="tab-content panel" style="margin: 0; display: none;">
+            <h2>🤖 AI Investigation Copilot</h2>
+            <p style="color: var(--text-muted); font-size: 13.5px; line-height: 1.5; margin-bottom: 20px;">
+                Ask questions about case findings, summarize evidence, suggest pivot paths, or map suspect aliases.
+            </p>
+
+            <!-- Dialogue Pane -->
+            <div id="copilot-chat-pane" style="height: 350px; overflow-y: auto; padding: 15px; background: rgba(8, 12, 22, 0.6); border: 1px solid var(--card-border); border-radius: 8px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 15px;">
+                <!-- Initial greeting -->
+                <div class="copilot-bubble" style="align-self: flex-start; max-width: 80%; background: var(--card-bg); border: 1px solid var(--card-border); padding: 12px 16px; border-radius: 8px; font-size: 13.5px; line-height: 1.5;">
+                    <p style="margin: 0; font-weight: 600; color: var(--primary-color); margin-bottom: 4px;">🤖 Copilot Assistant</p>
+                    <p style="margin: 0; color: var(--text-color);">Hello! I've loaded Case #{{ case.id }}'s metadata, {{ evidence | length }} evidence artifacts, and {{ indicators | length }} extracted threat indicators. How can I help accelerate your investigation?</p>
+                </div>
+            </div>
+
+            <!-- Loader Widget -->
+            <div id="copilot-loader" style="display: none; align-items: center; gap: 8px; margin-bottom: 15px; padding-left: 15px; font-size: 13px; color: var(--text-muted);">
+                <span class="pulse-glowing-dot" style="width: 8px; height: 8px; background: var(--primary-color); border-radius: 50%; display: inline-block; box-shadow: 0 0 10px var(--primary-color);"></span>
+                <span>Copilot is analyzing case evidence and telemetry...</span>
+            </div>
+
+            <!-- Quick Action Prompt Chips -->
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;">
+                <button type="button" class="btn-view" onclick="sendQuickPrompt('Generate a concise brief summary of this case')" style="font-size: 12px; padding: 6px 12px; background: rgba(0, 200, 255, 0.04); border-color: rgba(0, 200, 255, 0.15); border-radius: 20px; cursor: pointer;">📋 Case Brief</button>
+                <button type="button" class="btn-view" onclick="sendQuickPrompt('Suggest next OSINT investigative steps and pivot paths')" style="font-size: 12px; padding: 6px 12px; background: rgba(0, 200, 255, 0.04); border-color: rgba(0, 200, 255, 0.15); border-radius: 20px; cursor: pointer;">💡 Next Steps</button>
+                <button type="button" class="btn-view" onclick="sendQuickPrompt('Identify possible aliases and connections from indicators')" style="font-size: 12px; padding: 6px 12px; background: rgba(0, 200, 255, 0.04); border-color: rgba(0, 200, 255, 0.15); border-radius: 20px; cursor: pointer;">🕵️ Map Aliases</button>
+                <button type="button" class="btn-view" onclick="sendQuickPrompt('Analyze the attached evidence files and extracted indicators')" style="font-size: 12px; padding: 6px 12px; background: rgba(0, 200, 255, 0.04); border-color: rgba(0, 200, 255, 0.15); border-radius: 20px; cursor: pointer;">🧩 Analyze Evidence</button>
+            </div>
+
+            <!-- Input area -->
+            <div style="display: flex; gap: 10px;">
+                <input type="text" id="copilot-input" placeholder="Ask Copilot a question about this case..." style="background: rgba(8, 12, 22, 0.95);" onkeydown="if(event.key === 'Enter') submitCopilotMessage();">
+                <button type="button" onclick="submitCopilotMessage();" style="padding: 0 20px; font-weight: bold; display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 10px; background: var(--accent-gradient);">
+                    Send
+                </button>
+            </div>
+        </div>
+
+        <!-- Tab Content: Notes -->
+        <div id="tab-notes" class="tab-content panel" style="margin: 0; display: none;">
+            <h2>Log Investigation Note</h2>
+            <form method="POST" action="{{ url_for('cases.add_note', case_id=case.id) }}" style="margin-bottom: 25px;">
+                <textarea name="note_text" placeholder="Log discovery indicators, profile associations, suspect details..." required style="height: 100px; background: #0b1020; margin-bottom: 10px;"></textarea>
+                <button type="submit">✍️ Log Analyst Note</button>
+            </form>
+
+            <h2>Analyst Logs History</h2>
+            <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 15px;">
+                {% if notes %}
+                    {% for note in notes %}
+                    <div style="background: rgba(255,255,255,0.02); padding: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+                        <div style="display: flex; justify-content: space-between; font-size: 13px; color: #94a3b8; margin-bottom: 5px;">
+                            <strong>🕵️ Analyst: {{ note.author }}</strong>
+                            <span>{{ note.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                        </div>
+                        <p style="color: #e2e8f0; font-size: 14px; line-height: 1.5; white-space: pre-wrap;">{{ note.note_text }}</p>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="color: #94a3b8; font-style: italic; font-size: 13px;">No notes logged in the case portfolio.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Tab Content: Evidence -->
+        <div id="tab-evidence" class="tab-content panel" style="margin: 0; display: none;">
+            <h2>Attach Digital Evidence Artifact</h2>
+            <form method="POST" action="{{ url_for('cases.add_evidence', case_id=case.id) }}" enctype="multipart/form-data" style="margin-bottom: 25px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div>
+                    <label style="margin: 0 0 5px 0;">Evidence Title</label>
+                    <input type="text" name="title" placeholder="e.g. BTC wallet logs dump (Optional if file attached)" style="background: #0b1020;">
+                </div>
+                <div>
+                    <label style="margin: 0 0 5px 0;">Upload Evidence File (Optional)</label>
+                    <input type="file" name="evidence_file" style="background: #0b1020; width: 100%; padding: 8px; border: 1px solid var(--card-border); border-radius: 6px; color: var(--text-color);">
+                </div>
+                <div>
+                    <label style="margin: 0 0 5px 0;">Data URL / Path (Manual Path / Link)</label>
+                    <input type="text" name="description" placeholder="URL resource, IP address, file hash..." style="background: #0b1020;">
+                </div>
+                <div>
+                    <label style="margin: 0 0 5px 0;">Evidence Type</label>
+                    <select name="evidence_type" style="background: #0b1020;">
+                        <option value="Link">Link/URL</option>
+                        <option value="Email">Email</option>
+                        <option value="Phone">Phone</option>
+                        <option value="Crypto Wallet">Crypto Wallet</option>
+                        <option value="UPI ID">UPI ID</option>
+                        <option value="Username">Username/Profile</option>
+                        <option value="Document">Document</option>
+                        <option value="Screenshot">Screenshot/Image</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="margin: 0 0 5px 0;">Associated Entity (Value)</label>
+                    <input type="text" name="associated_entity" placeholder="e.g. suspect_handle or wallet address" style="background: #0b1020;">
+                </div>
+                <div style="grid-column: span 2;">
+                    <label style="margin: 0 0 5px 0;">Tags (comma-separated)</label>
+                    <input type="text" name="tags" placeholder="e.g. bitcoin, threat-actor, darkweb" style="background: #0b1020;">
+                </div>
+                <div style="grid-column: span 2;">
+                    <label style="margin: 0 0 5px 0;">Annotation / Analyst Commentary</label>
+                    <textarea name="annotation" placeholder="Explain the context of this evidence..." style="background: #0b1020; height: 80px;"></textarea>
+                </div>
+                <button type="submit" style="grid-column: span 2; width: max-content; justify-self: end;">➕ Attach Evidence</button>
+            </form>
+
+            <h2>Evidence Artifacts Inventory</h2>
+            <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 15px;">
+                {% if evidence %}
+                    {% for item in evidence %}
+                    <div style="background: rgba(34, 197, 94, 0.03); padding: 20px; border-radius: 8px; border: 1px solid rgba(34, 197, 94, 0.15); position: relative;">
+                        <div style="display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 10px;">
+                            <div>
+                                <span class="badge-role" style="background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.2); color: #22c55e; padding: 3px 6px; border-radius: 4px; font-size: 11px; margin-right: 8px; text-transform: uppercase; font-family: 'Share Tech Mono', monospace;">
+                                    {{ item.evidence_type }}
+                                </span>
+                                <strong style="color: #ffffff; font-size: 15px;">📄 {{ item.title }}</strong>
+                                <span style="color: #cbd5e1; font-family: 'Share Tech Mono', monospace; font-size: 13px; display: block; margin-top: 6px;">{{ item.description or 'No data resource links.' }}</span>
+                            </div>
+                            <div style="text-align: right; font-size: 12px; color: #94a3b8; min-width: 120px;">
+                                <span>Added by: {{ item.added_by }}</span>
+                                <span style="display: block; margin-top: 2px;">{{ item.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                            </div>
+                        </div>
+                        
+                        {% if item.associated_entity %}
+                        <div style="margin-top: 8px; font-size: 13px;">
+                            <span style="color: var(--text-muted);">Associated Entity:</span> <strong style="color: var(--text-title); font-family: 'Share Tech Mono', monospace;">{{ item.associated_entity }}</strong>
+                        </div>
+                        {% endif %}
+                        
+                        {% if item.tags %}
+                        <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
+                            {% for tag in item.tags.split(',') %}
+                                {% if tag.strip() %}
+                                <span style="font-size: 11px; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.2); color: #60a5fa; padding: 2px 6px; border-radius: 4px;">
+                                    #{{ tag.strip() }}
+                                </span>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        
+                        {% if item.annotation %}
+                        <div style="margin-top: 10px; padding: 10px; background: rgba(255,255,255,0.01); border-left: 3px solid rgba(255,255,255,0.1); font-size: 13px; color: var(--text-muted); font-style: italic;">
+                            "{{ item.annotation }}"
+                        </div>
+                        {% endif %}
+                        
+                        {% set meta = item.metadata_json|json_loads if item.metadata_json else {} %}
+                        {% if meta and meta.get('Uploaded File Path') %}
+                            {% if meta.get('File Format') in ['PNG', 'JPEG', 'JPG', 'WEBP', 'GIF'] or item.evidence_type == 'Screenshot' %}
+                            <div style="margin-top: 12px; max-width: 250px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.08);">
+                                <img src="{{ meta.get('Uploaded File Path') }}" alt="Evidence Image" style="width: 100%; height: auto; display: block;">
+                            </div>
+                            {% endif %}
+                        {% endif %}
+
+                        {% if meta %}
+                        <details style="margin-top: 12px; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 6px; padding: 10px;">
+                            <summary style="cursor: pointer; font-size: 12px; color: #00c8ff; font-weight: 600; outline: none; user-select: none;">
+                                🔍 File Specs & Forensic Metadata
+                            </summary>
+                            <div style="margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
+                                {% if meta.get('SHA-256 Hash') %}
+                                <div style="grid-column: span 2;">
+                                    <span style="color: var(--text-muted);">SHA-256:</span> 
+                                    <code style="color: #cbd5e1; font-family: 'Share Tech Mono', monospace; background: rgba(255,255,255,0.05); padding: 1px 4px; border-radius: 3px; word-break: break-all;">{{ meta.get('SHA-256 Hash') }}</code>
+                                </div>
+                                {% endif %}
+                                {% if meta.get('File Size') %}
+                                <div>
+                                    <span style="color: var(--text-muted);">Size:</span> 
+                                    <span style="color: #cbd5e1; font-family: 'Share Tech Mono', monospace;">{{ meta.get('File Size') }}</span>
+                                </div>
+                                {% endif %}
+                                {% if meta.get('File Format') %}
+                                <div>
+                                    <span style="color: var(--text-muted);">Format:</span> 
+                                    <span style="color: #cbd5e1; font-family: 'Share Tech Mono', monospace;">{{ meta.get('File Format') }}</span>
+                                </div>
+                                {% endif %}
+                                {% if meta.get('Dimensions') %}
+                                <div>
+                                    <span style="color: var(--text-muted);">Dimensions:</span> 
+                                    <span style="color: #cbd5e1; font-family: 'Share Tech Mono', monospace;">{{ meta.get('Dimensions') }}</span>
+                                </div>
+                                {% endif %}
+                                {% if meta.get('EXIF Metadata') %}
+                                <div style="grid-column: span 2; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 6px; margin-top: 4px;">
+                                    <span style="color: #00c8ff; font-weight: 600; display: block; margin-bottom: 4px; font-size: 11px;">📷 Camera EXIF Logs:</span>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: rgba(0,0,0,0.2); padding: 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.02);">
+                                        {% for exif_key, exif_val in meta.get('EXIF Metadata').items() %}
+                                        <div style="font-size: 11px; line-height: 1.3;">
+                                            <strong style="color: #cbd5e1;">{{ exif_key }}:</strong> 
+                                            <span style="color: var(--text-muted); font-family: 'Share Tech Mono', monospace; word-break: break-all;">{{ exif_val }}</span>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </details>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="color: #94a3b8; font-style: italic; font-size: 13px;">No evidence records mapped to case file portfolio.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Tab Content: Forensic Indicators -->
+        <div id="tab-indicators" class="tab-content panel" style="margin: 0; display: none;">
+            <h2>Extracted Forensic Indicators</h2>
+            <p style="color: var(--text-muted); font-size: 13px; line-height: 1.5; margin-bottom: 20px;">
+                These indicators are automatically extracted using regex parsing rules from all notes, evidence title/description/entity fields, and linked alerts in this case file.
+            </p>
+            
+            {% if indicators %}
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Indicator Type</th>
+                                <th>Value</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ind in indicators %}
+                            <tr>
+                                <td style="font-weight: bold; color: var(--text-title);">{{ ind.type }}</td>
+                                <td style="font-family: 'Share Tech Mono', monospace; color: #a855f7; font-size: 14px;">{{ ind.value }}</td>
+                                <td>
+                                    <div style="display: flex; gap: 8px;">
+                                        <form method="POST" action="{{ url_for('dashboard.watchlist_toggle') }}" style="margin: 0;">
+                                            <input type="hidden" name="target" value="{{ ind.value }}">
+                                            <input type="hidden" name="target_type" value="{{ ind.type }}">
+                                            <button type="submit" style="padding: 4px 10px; font-size: 11px; background: rgba(0, 200, 255, 0.08); border: 1px solid rgba(0, 200, 255, 0.25); color: #00c8ff; box-shadow: none; width: auto; height: auto; cursor: pointer;">
+                                                👁️ Watch
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="{{ url_for('investigation.create_investigation') }}" style="margin: 0;">
+                                            <input type="hidden" name="target" value="{{ ind.value }}">
+                                            <input type="hidden" name="target_type" value="{{ ind.type }}">
+                                            <input type="hidden" name="case_id" value="{{ case.id }}">
+                                            <input type="hidden" name="priority" value="High">
+                                            <button type="submit" style="padding: 4px 10px; font-size: 11px; background: rgba(250, 204, 21, 0.08); border: 1px solid rgba(250, 204, 21, 0.25); color: #facc15; box-shadow: none; width: auto; height: auto; font-weight: bold; cursor: pointer;">
+                                                ⚡ Scan
+                                            </button>
+                                        </form>
+                                        <a href="{{ url_for('dashboard.global_search', query=ind.value) }}" class="btn-view" style="padding: 4px 10px; font-size: 11px;">
+                                            🔍 Search
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p style="color: var(--text-muted); font-style: italic; font-size: 13px;">No forensic indicators extracted from the current case portfolio.</p>
+            {% endif %}
+        </div>
+
+        <!-- Tab Content: Relationship Graph -->
+        <div id="tab-graph" class="tab-content panel" style="margin: 0; display: none; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+                <div>
+                    <h2 style="margin: 0; font-size: 18px; color: var(--text-title);">🕵️ Autonomous Relationship Graph Generator</h2>
+                    <p style="color: var(--text-muted); font-size: 12px; margin: 5px 0 0 0;">
+                        Dynamic link-analysis workspace compiling alerts, scanned indicators, evidence records, and identity alias maps.
+                    </p>
+                </div>
+            </div>
+
+            <!-- 3-Column Layout Container -->
+            <div style="display: grid; grid-template-columns: 300px 1fr 320px; gap: 15px; height: 600px; max-height: 75vh;">
+                
+                <!-- Column 1: Filters & Intelligence Summary -->
+                <div style="background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 15px; display: flex; flex-direction: column; gap: 15px; overflow-y: auto;">
+                    
+                    <!-- Search Input -->
+                    <div>
+                        <label style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 6px; font-weight: bold;">Search Node</label>
+                        <input type="text" id="graph-search" placeholder="Type username, email, UPI, wallet..." style="width: 100%; padding: 8px 10px; font-size: 12.5px; background: #0b1020; border: 1px solid var(--card-border); border-radius: 6px; color: white;" oninput="applyFilters()">
+                    </div>
+
+                    <!-- Confidence Slider / Level Filter -->
+                    <div>
+                        <label style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 6px; font-weight: bold;">Connection Confidence</label>
+                        <select id="graph-confidence" style="width: 100%; padding: 8px; font-size: 12.5px; background: #0b1020; border: 1px solid var(--card-border); border-radius: 6px; color: white;" onchange="applyFilters()">
+                            <option value="All">All Connections</option>
+                            <option value="High">High Confidence Only</option>
+                            <option value="Medium">Medium & High</option>
+                        </select>
+                    </div>
+
+                    <!-- AI Cluster Highlights Selector -->
+                    <div>
+                        <label style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 6px; font-weight: bold;">AI Cluster Highlights</label>
+                        <select id="graph-cluster-filter" style="width: 100%; padding: 8px; font-size: 12.5px; background: #0b1020; border: 1px solid var(--card-border); border-radius: 6px; color: white;" onchange="applyFilters()">
+                            <option value="All">All Nodes</option>
+                            <option value="Scam">Scam/Fraud Clusters</option>
+                            <option value="Alias">Potential Alias Groups</option>
+                            <option value="Infrastructure">Shared Infrastructure</option>
+                            <option value="Hubs">Highly Connected Hubs</option>
+                            <option value="Contacts">Reused Contacts</option>
+                            <option value="Isolated">Isolated Nodes</option>
+                        </select>
+                    </div>
+
+                    <!-- More Intelligence Filters -->
+                    <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.15); border: 1px solid rgba(255,255,255,0.03); padding: 10px; border-radius: 6px;">
+                        <div>
+                            <label style="font-size: 10px; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 4px;">Risk Level</label>
+                            <select id="graph-risk-filter" style="width: 100%; padding: 6px; font-size: 11.5px; background: #0b1020; border: 1px solid var(--card-border); border-radius: 4px; color: white;" onchange="applyFilters()">
+                                <option value="All">All Risks</option>
+                                <option value="High">High Risk (>= 70)</option>
+                                <option value="MediumHigh">Medium & High (>= 40)</option>
+                                <option value="Low">Low Risk (< 40)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-size: 10px; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 4px;">Date Discovered</label>
+                            <select id="graph-date-filter" style="width: 100%; padding: 6px; font-size: 11.5px; background: #0b1020; border: 1px solid var(--card-border); border-radius: 4px; color: white;" onchange="applyFilters()">
+                                <option value="All">All Dates</option>
+                                <option value="24h">Last 24 Hours</option>
+                                <option value="7d">Last 7 Days</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-size: 10px; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 4px;">Source Platform</label>
+                            <select id="graph-source-filter" style="width: 100%; padding: 6px; font-size: 11.5px; background: #0b1020; border: 1px solid var(--card-border); border-radius: 4px; color: white;" onchange="applyFilters()">
+                                <option value="All">All Sources</option>
+                                <option value="Threat Ingestion Engine">Threat Ingestion Engine</option>
+                                <option value="OSINT Scanner Workspace">OSINT Scanner Workspace</option>
+                                <option value="Regex Extractor">Regex Extractor</option>
+                                <option value="Alias Heuristics Engine">Alias Heuristics Engine</option>
+                                <option value="Analyst Audit Log">Analyst Audit Log</option>
+                                <option value="Breach Correlation Engine">Breach Database</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Entity Group Checkboxes -->
+                    <div>
+                        <label style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 6px; font-weight: bold;">Filter Entity Types</label>
+                        <div style="display: flex; flex-direction: column; gap: 6px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.04); border-radius: 6px; padding: 10px; max-height: 150px; overflow-y: auto;">
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="case" checked onchange="applyFilters()"> Core Case
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="alert" checked onchange="applyFilters()"> Threat Alerts
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="investigation" checked onchange="applyFilters()"> OSINT Scans
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="evidence" checked onchange="applyFilters()"> Evidence Files
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="indicator_email" checked onchange="applyFilters()"> Email Addresses
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="indicator_phone" checked onchange="applyFilters()"> Phone Numbers
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="indicator_wallet" checked onchange="applyFilters()"> Crypto Wallets
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="indicator_upi" checked onchange="applyFilters()"> UPI IDs
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="indicator_url" checked onchange="applyFilters()"> URLs/Links
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="indicator_domain" checked onchange="applyFilters()"> Domains
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="indicator_handle" checked onchange="applyFilters()"> Social Handles
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="indicator_ip" checked onchange="applyFilters()"> IP Addresses
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="website" checked onchange="applyFilters()"> Websites
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="organization" checked onchange="applyFilters()"> Organizations
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="person" checked onchange="applyFilters()"> Persons
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="alias" checked onchange="applyFilters()"> Aliases
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="keyword" checked onchange="applyFilters()"> Keywords
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer; margin: 0;">
+                                <input type="checkbox" class="entity-filter-chk" value="device" checked onchange="applyFilters()"> Device IDs
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Auto-generated Intelligence Summary Pane -->
+                    <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 15px;">
+                        <h4 style="margin: 0 0 10px 0; color: #00c8ff; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                            📊 Intelligence Summary
+                        </h4>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+                            <div style="background: rgba(255,255,255,0.02); padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
+                                <span style="font-size: 10px; color: var(--text-muted); display: block; text-transform: uppercase;">Entities</span>
+                                <strong id="summary-nodes-count" style="font-size: 16px; color: white;">0</strong>
+                            </div>
+                            <div style="background: rgba(255,255,255,0.02); padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
+                                <span style="font-size: 10px; color: var(--text-muted); display: block; text-transform: uppercase;">Links</span>
+                                <strong id="summary-edges-count" style="font-size: 16px; color: white;">0</strong>
+                            </div>
+                        </div>
+
+                        <!-- Most Connected Nodes -->
+                        <div style="margin-bottom: 12px;">
+                            <span style="font-size: 10.5px; color: var(--text-muted); display: block; text-transform: uppercase; margin-bottom: 4px; font-weight: bold;">Most Connected</span>
+                            <div id="summary-most-connected" style="display: flex; flex-direction: column; gap: 4px;">
+                                <span style="font-size: 11.5px; color: #cbd5e1; font-style: italic;">None yet.</span>
+                            </div>
+                        </div>
+
+                        <!-- High Risk -->
+                        <div style="margin-bottom: 12px;">
+                            <span style="font-size: 10.5px; color: var(--text-muted); display: block; text-transform: uppercase; margin-bottom: 4px; font-weight: bold;">High Risk Entities</span>
+                            <div id="summary-high-risk" style="display: flex; flex-direction: column; gap: 4px;">
+                                <span style="font-size: 11.5px; color: #cbd5e1; font-style: italic;">None detected.</span>
+                            </div>
+                        </div>
+
+                        <!-- Potential Aliases -->
+                        <div style="margin-bottom: 12px;">
+                            <span style="font-size: 10.5px; color: var(--text-muted); display: block; text-transform: uppercase; margin-bottom: 4px; font-weight: bold;">Resolved Identity Aliases</span>
+                            <div id="summary-aliases" style="display: flex; flex-direction: column; gap: 4px; max-height: 120px; overflow-y: auto;">
+                                <span style="font-size: 11.5px; color: #cbd5e1; font-style: italic;">No aliases matched.</span>
+                            </div>
+                        </div>
+
+                        <!-- Key Investigation Insights -->
+                        <div>
+                            <span style="font-size: 10.5px; color: var(--text-muted); display: block; text-transform: uppercase; margin-bottom: 4px; font-weight: bold;">Investigation Insights</span>
+                            <ul id="summary-insights" style="margin: 0; padding-left: 14px; font-size: 11.5px; color: #cbd5e1; display: flex; flex-direction: column; gap: 4px;">
+                                <li style="font-style: italic; list-style-type: none;">Waiting for analysis...</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Column 2: Vis.js Canvas Viewport -->
+                <div style="position: relative; border: 1px solid var(--card-border); border-radius: 8px; background: #080c16; overflow: hidden; display: flex; flex-direction: column;">
+                    <div style="position: absolute; top: 12px; right: 12px; z-index: 10; display: flex; gap: 6px;">
+                        <button type="button" class="btn-view" style="padding: 5px 10px; font-size: 11px; cursor: pointer; border-radius: 4px; background: rgba(8,12,22,0.9); box-shadow: none;" onclick="resetGraphFocus()">📷 Fit Camera</button>
+                        <button type="button" class="btn-view" id="btn-physics-toggle" style="padding: 5px 10px; font-size: 11px; cursor: pointer; border-radius: 4px; background: rgba(8,12,22,0.9); box-shadow: none;" onclick="togglePhysics()">🔓 Physics: Active</button>
+                    </div>
+                    <div id="vis-network" style="width: 100%; height: 100%; flex: 1; outline: none;"></div>
+                </div>
+
+                <!-- Column 3: Contextual Inspector Drawer -->
+                <div style="background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 15px; display: flex; flex-direction: column; gap: 15px; overflow-y: auto;">
+                    <h3 style="margin: 0; font-size: 13.5px; border-bottom: 2px solid var(--primary-color); padding-bottom: 8px; color: white; display: flex; align-items: center; gap: 6px; font-family: 'Share Tech Mono', monospace; letter-spacing: 0.5px;">
+                        🔍 Case File Inspector
+                    </h3>
+                    
+                    <!-- Empty state -->
+                    <div id="inspector-empty" style="color: var(--text-muted); text-align: center; margin-top: 50px; font-style: italic; font-size: 12px; line-height: 1.5;">
+                        Click on any node (entity) or connecting line (relationship) in the visual graph to inspect metadata, confidence metrics, and threat timeline traces.
+                    </div>
+
+                    <!-- Node Inspector Detail Pane -->
+                    <div id="inspector-node" style="display: none; flex-direction: column; gap: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span id="inspect-node-badge" class="badge-role" style="text-transform: uppercase; font-size: 10px; padding: 2px 6px;">Case</span>
+                            <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; color: #cbd5e1; font-size: 11px; margin: 0;">
+                                <input type="checkbox" id="inspect-node-pin" onchange="onPinToggleChecked(this)"> Pin Location
+                            </label>
+                        </div>
+                        
+                        <h4 id="inspect-node-title" style="color: white; font-size: 14.5px; margin: 0; font-family: 'Share Tech Mono', monospace; word-break: break-all; line-height: 1.3;">Node Label</h4>
+                        
+                        <!-- Threat Risk level bar -->
+                        <div style="margin-top: 5px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.03); padding: 8px; border-radius: 6px;">
+                            <span style="font-size: 9.5px; text-transform: uppercase; color: var(--text-muted); font-weight: bold; display: block; margin-bottom: 4px;">Node Threat Risk Level</span>
+                            <div style="width: 100%; height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; display: flex;">
+                                <div id="inspect-node-risk-bar" style="width: 0%; height: 100%; background: #ef4444; transition: width 0.3s ease;"></div>
+                            </div>
+                            <span id="inspect-node-risk-text" style="font-size: 11px; color: #cbd5e1; display: block; margin-top: 5px; font-family: 'Share Tech Mono', monospace;">Risk Score: 0/100</span>
+                        </div>
+
+                        <!-- Expand Node Action Button -->
+                        <div style="display: flex; gap: 6px; margin-top: 5px;">
+                            <button type="button" id="btn-node-expand" class="btn-assign" style="flex: 1; padding: 8px; font-size: 12px; cursor: pointer; text-align: center; height: auto; background: var(--accent-gradient); border: none; font-weight: bold; border-radius: 6px; color: #080d1a;" onclick="expandSelectedNode()">⚡ Expand Node</button>
+                        </div>
+
+                        <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px; display: flex; flex-direction: column; gap: 8px;">
+                            <span style="font-size: 10px; text-transform: uppercase; color: var(--text-muted); font-weight: bold;">Forensic Metadata</span>
+                            <div id="inspect-node-meta-rows" style="display: flex; flex-direction: column; gap: 8px;">
+                                <!-- Mapped key-value rows -->
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 6px; margin-top: 15px;">
+                            <button type="button" class="btn-assign" style="flex: 1; padding: 6px; font-size: 11.5px; cursor: pointer; text-align: center; height: auto;" onclick="isolateSelectedNode()">Isolate Node</button>
+                            <button type="button" class="btn-view" style="flex: 1; padding: 6px; font-size: 11.5px; cursor: pointer; text-align: center; height: auto;" onclick="clearIsolation()">Show All</button>
+                        </div>
+                        
+                        <div id="inspect-node-link-btn" style="margin-top: 15px; text-align: center;"></div>
+                    </div>
+
+                    <!-- Edge Inspector Detail Pane -->
+                    <div id="inspector-edge" style="display: none; flex-direction: column; gap: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span class="badge-role" style="background: rgba(139, 92, 246, 0.1); color: #a78bfa; border: 1px solid rgba(139, 92, 246, 0.2); text-transform: uppercase; font-size: 10px; padding: 2px 6px;">Relation Link</span>
+                            <span id="inspect-edge-confidence" class="badge-role" style="text-transform: uppercase; font-size: 10px; padding: 2px 6px;">High</span>
+                        </div>
+                        
+                        <h4 id="inspect-edge-title" style="color: white; font-size: 14.5px; margin: 0; font-family: 'Share Tech Mono', monospace; text-transform: capitalize;">escalated</h4>
+                        
+                        <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px; display: flex; flex-direction: column; gap: 8px;">
+                            <div>
+                                <span style="font-size: 9.5px; text-transform: uppercase; color: var(--text-muted); display: block; font-weight: bold; margin-bottom: 2px;">Authority Source</span>
+                                <strong id="inspect-edge-source" style="color: #cbd5e1; font-size: 12.5px;">Regex Rules</strong>
+                            </div>
+                            <div>
+                                <span style="font-size: 9.5px; text-transform: uppercase; color: var(--text-muted); display: block; font-weight: bold; margin-bottom: 2px;">Identified Timestamp</span>
+                                <span id="inspect-edge-time" style="color: #cbd5e1; font-family: 'Share Tech Mono', monospace; font-size: 12px;">YYYY-MM-DD HH:MM UTC</span>
+                            </div>
+                            <div>
+                                <span style="font-size: 9.5px; text-transform: uppercase; color: var(--text-muted); display: block; font-weight: bold; margin-bottom: 4px;">Supporting Evidence & Rationale</span>
+                                <div id="inspect-edge-evidence" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); padding: 8px 10px; border-radius: 6px; font-style: italic; color: #e2e8f0; line-height: 1.4; font-size: 12px;">
+                                    evidence content
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Tab Content: Linked Alerts -->
+        <div id="tab-alerts" class="tab-content panel" style="margin: 0; display: none;">
+            <h2>Linked Signal Ingests</h2>
+            <div class="table-wrapper" style="margin-top: 15px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Alert ID</th>
+                            <th>Platform</th>
+                            <th>Username</th>
+                            <th>Scam Type</th>
+                            <th>Severity</th>
+                            <th>Date</th>
+                            <th>Inspection Link</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if case.alerts %}
+                            {% for alert in case.alerts %}
+                            <tr>
+                                <td>#{{ alert.id }}</td>
+                                <td><strong>{{ alert.platform }}</strong></td>
+                                <td>{{ alert.username }}</td>
+                                <td>{{ alert.alert_type }}</td>
+                                <td>
+                                    {% if alert.severity == 'Critical' %}
+                                        <span class="severity-critical">CRITICAL</span>
+                                    {% else %}
+                                        <span class="severity-high">{{ alert.severity | upper }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ alert.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    <a href="{{ url_for('alerts.alert_details', alert_id=alert.id) }}" class="btn-view">Inspect Signal</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: #94a3b8;">No alerts currently mapped to case file database.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Tab Content: Timeline -->
+        <div id="tab-timeline" class="tab-content panel" style="margin: 0; display: none;">
+            <h2>Investigation Activities Timeline</h2>
+            <div class="timeline" style="margin-top: 20px; display: flex; flex-direction: column; gap: 15px;">
+                {% if timeline %}
+                    {% for item in timeline %}
+                    <div style="display: flex; gap: 15px; border-left: 2px solid #8b5cf6; padding-left: 15px; position: relative;">
+                        <span style="position: absolute; left: -6px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: #8b5cf6; box-shadow: 0 0 8px #8b5cf6;"></span>
+                        <div style="flex: 1; display: flex; justify-content: space-between;">
+                            <div>
+                                <strong style="color: #ffffff; display: block; font-size: 14px;">{{ item.activity_type }}</strong>
+                                <p style="color: #cbd5e1; font-size: 13.5px; margin-top: 4px; line-height: 1.4;">{{ item.description }}</p>
+                            </div>
+                            <div style="text-align: right; font-size: 11px; color: #94a3b8; flex-shrink: 0; margin-left: 15px;">
+                                <span>🕵️ {{ item.operator }}</span>
+                                <span style="display: block; margin-top: 2px; font-family: 'Share Tech Mono', monospace;">{{ item.timestamp.strftime('%Y-%m-%d %H:%M') }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="color: #94a3b8; font-style: italic; font-size: 13px;">No activities recorded on case timeline yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Tab Content: OSINT Scans -->
+        <div id="tab-osint" class="tab-content panel" style="margin: 0; display: none;">
+            <h2>Linked OSINT Scan Executions</h2>
+            <p style="color: var(--text-muted); font-size: 13px; line-height: 1.5; margin-bottom: 20px;">
+                Subprocess tool scans launched under or linked to this case portfolio.
+            </p>
+            
+            {% if case.tool_executions %}
+                <div class="table-wrapper" style="margin-bottom: 30px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Run ID</th>
+                                <th>Tool Name</th>
+                                <th>Target Query</th>
+                                <th>Executed By</th>
+                                <th>Duration</th>
+                                <th>Status</th>
+                                <th>Date</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for run in case.tool_executions %}
+                            <tr>
+                                <td>#{{ run.id }}</td>
+                                <td><strong style="color: #00c8ff; font-family: 'Share Tech Mono', monospace;">{{ run.tool_name }}</strong></td>
+                                <td>
+                                    <code style="color: #cbd5e1; background: rgba(255,255,255,0.05); padding: 2px 5px; border-radius: 4px; font-size: 12px;">{{ run.query }}</code>
+                                </td>
+                                <td>🕵️ {{ run.executed_by or 'System' }}</td>
+                                <td style="font-family: 'Share Tech Mono', monospace;">
+                                    {% if run.execution_time %}
+                                        {{ run.execution_time | round(2) }}s
+                                    {% else %}
+                                        --
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if run.status == 'Completed' %}
+                                        <span class="status-complete">● Completed</span>
+                                    {% elif run.status == 'Failed' %}
+                                        <span class="status-open">● Failed</span>
+                                    {% else %}
+                                        <span style="color: #facc15; font-weight: bold;">● Pending</span>
+                                    {% endif %}
+                                </td>
+                                <td style="font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #cbd5e1;">{{ run.created_at.strftime('%m-%d %H:%M') }}</td>
+                                <td>
+                                    <a href="{{ url_for('osint.execution_details', exec_id=run.id) }}" class="btn-view" style="padding: 4px 10px; font-size: 11px; font-weight: 600; text-decoration: none; border-radius: 4px; display: inline-block;">
+                                        Audit Logs
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p style="color: var(--text-muted); font-style: italic; font-size: 13.5px; margin-bottom: 30px;">No OSINT tool executions linked to this case yet.</p>
+            {% endif %}
+
+            <hr style="border-color: rgba(255, 255, 255, 0.08); margin: 25px 0;">
+
+            <h2>Context-Sensitive OSINT Scan Triggers</h2>
+            <p style="color: var(--text-muted); font-size: 13px; line-height: 1.5; margin-bottom: 20px;">
+                Identify key elements associated with this case and launch pre-filled scans directly in the analyst cockpit.
+            </p>
+
+            {% if indicators %}
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Indicator</th>
+                                <th>Value</th>
+                                <th>Available Passive OSINT Recons</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ind in indicators %}
+                            <tr>
+                                <td><span style="font-weight: bold; color: var(--text-title);">{{ ind.type }}</span></td>
+                                <td><code style="font-family: 'Share Tech Mono', monospace; color: #a855f7; font-size: 13.5px;">{{ ind.value }}</code></td>
+                                <td>
+                                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                        {% if ind.type in ['Username', 'Handle'] %}
+                                            <a href="{{ url_for('osint.workspace', target=ind.value, tool='Sherlock', case_id=case.id) }}" 
+                                               style="background: rgba(0, 200, 255, 0.1); border: 1px solid rgba(0, 200, 255, 0.3); color: #00c8ff; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                                                🔍 Sherlock (Accounts finder)
+                                            </a>
+                                            <a href="{{ url_for('osint.workspace', target=ind.value, tool='maigret', case_id=case.id) }}" 
+                                               style="background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.3); color: #a78bfa; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                                                🔍 maigret (Deep Alias Scan)
+                                            </a>
+                                        {% elif ind.type == 'Email' %}
+                                            <a href="{{ url_for('osint.workspace', target=ind.value, tool='GHunt', case_id=case.id) }}" 
+                                               style="background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.3); color: #a78bfa; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                                                🔑 GHunt (Google Intel)
+                                            </a>
+                                        {% elif ind.type == 'Domain' %}
+                                            <a href="{{ url_for('osint.workspace', target=ind.value, tool='Photon', case_id=case.id) }}" 
+                                               style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); color: #34d399; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                                                🌐 Photon (Crawler)
+                                            </a>
+                                            <a href="{{ url_for('osint.workspace', target=ind.value, tool='Sublist3r', case_id=case.id) }}" 
+                                               style="background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3); color: #60a5fa; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                                                🌐 Sublist3r (Subdomains)
+                                            </a>
+                                            <a href="{{ url_for('osint.workspace', target=ind.value, tool='cloud_enum', case_id=case.id) }}" 
+                                               style="background: rgba(234, 179, 8, 0.1); border: 1px solid rgba(234, 179, 8, 0.3); color: #fbbf24; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                                                🪣 cloud_enum (Cloud check)
+                                            </a>
+                                            <a href="{{ url_for('osint.workspace', target=ind.value, tool='dnsdumpster', case_id=case.id) }}" 
+                                               style="background: rgba(14, 116, 144, 0.1); border: 1px solid rgba(14, 116, 144, 0.3); color: #22d3ee; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                                                🧬 dnsdumpster (DNS map)
+                                            </a>
+                                            <a href="{{ url_for('osint.workspace', target=ind.value, tool='metagoofil', case_id=case.id) }}" 
+                                               style="background: rgba(244, 63, 94, 0.1); border: 1px solid rgba(244, 63, 94, 0.3); color: #fb7185; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                                                📁 metagoofil (Metadata)
+                                            </a>
+                                        {% elif ind.type == 'URL' %}
+                                            <a href="{{ url_for('osint.workspace', target=ind.value, tool='CMSeeK', case_id=case.id) }}" 
+                                               style="background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3); color: #60a5fa; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                                                🔍 CMSeeK (CMS Audits)
+                                            </a>
+                                            <a href="{{ url_for('osint.workspace', target=ind.value, tool='git-dumper', case_id=case.id) }}" 
+                                               style="background: rgba(225, 29, 72, 0.1); border: 1px solid rgba(225, 29, 72, 0.3); color: #fda4af; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                                                📦 git-dumper (Git dump)
+                                            </a>
+                                            <a href="{{ url_for('osint.workspace', target=ind.value, tool='XSStrike', case_id=case.id) }}" 
+                                               style="background: rgba(234, 88, 12, 0.1); border: 1px solid rgba(234, 88, 12, 0.3); color: #f97316; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold;">
+                                                🎯 XSStrike (XSS reflection)
+                                            </a>
+                                        {% else %}
+                                            <a href="{{ url_for('osint.workspace', target=ind.value, case_id=case.id) }}" 
+                                               style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #cbd5e1; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none;">
+                                                🛠️ Open in Workstation
+                                            </a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p style="color: var(--text-muted); font-style: italic; font-size: 13px;">No forensic indicators extracted from the current case portfolio.</p>
+            {% endif %}
+        </div>
+
+        <!-- Tab Content: YouTube Investigations -->
+        <div id="tab-youtube" class="tab-content panel" style="margin: 0; display: none;">
+            <h2>Linked YouTube Metadata Snapshots</h2>
+            <p style="color: var(--text-muted); font-size: 13px; line-height: 1.5; margin-bottom: 20px;">
+                Preserved YouTube video and channel snapshots associated with this case file.
+            </p>
+            
+            {% if case.youtube_analyses %}
+                <div class="table-wrapper" style="margin-bottom: 30px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Record ID</th>
+                                <th>Query Target</th>
+                                <th>Category</th>
+                                <th>Collected By</th>
+                                <th>Date</th>
+                                <th>Summary / Key Findings</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for run in case.youtube_analyses %}
+                            <tr>
+                                <td>#{{ run.id }}</td>
+                                <td>
+                                    <code style="color: #cbd5e1; background: rgba(255,255,255,0.05); padding: 2px 5px; border-radius: 4px; font-size: 12px; word-break: break-all;">{{ run.query }}</code>
+                                </td>
+                                <td>
+                                    {% if run.analysis_type == 'video' %}
+                                        <span style="color: #ffffff; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Video</span>
+                                    {% else %}
+                                        <span style="color: #ffffff; background: rgba(59, 130, 246, 0.15); border: 1px solid #3b82f6; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Channel</span>
+                                    {% endif %}
+                                </td>
+                                <td>🕵️ {{ run.investigator or 'System' }}</td>
+                                <td style="font-family: 'Share Tech Mono', monospace; font-size: 11px;">{{ run.timestamp.strftime('%m-%d %H:%M') }}</td>
+                                <td>
+                                    <div style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: #a7f3d0;" title="{{ run.summary }}">
+                                        {{ run.summary }}
+                                    </div>
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('youtube.analysis_details', analysis_id=run.id) }}" class="btn-view" style="padding: 4px 10px; font-size: 11px; font-weight: 600; text-decoration: none; border-radius: 4px; display: inline-block;">
+                                        Reopen Details
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p style="color: var(--text-muted); font-style: italic; font-size: 13.5px; margin-bottom: 30px;">No YouTube metadata snapshots linked to this case yet.</p>
+            {% endif %}
+
+            <hr style="border-color: rgba(255, 255, 255, 0.08); margin: 25px 0;">
+
+            <h2>YouTube Context-Sensitive Triggers</h2>
+            <p style="color: var(--text-muted); font-size: 13px; line-height: 1.5; margin-bottom: 20px;">
+                Directly launch YouTube metadata collection and preservation queries using extracted case indicators.
+            </p>
+
+            {% if indicators %}
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Indicator</th>
+                                <th>Value</th>
+                                <th>Preservation Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ind in indicators %}
+                            <tr>
+                                <td><span style="font-weight: bold; color: var(--text-title);">{{ ind.type }}</span></td>
+                                <td><code style="font-family: 'Share Tech Mono', monospace; color: #a855f7; font-size: 13.5px;">{{ ind.value }}</code></td>
+                                <td>
+                                    {% if ind.type in ['Username', 'Handle'] or ind.type == 'URL' %}
+                                        <a href="{{ url_for('youtube.search_cockpit', query=ind.value) }}" 
+                                           style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: bold; display: inline-block;">
+                                            📹 Analyze via YouTube Workstation
+                                        </a>
+                                    {% else %}
+                                        <span style="color: #94a3b8; font-size: 11.5px; font-style: italic;">No YouTube trigger mapping</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p style="color: var(--text-muted); font-style: italic; font-size: 13px;">No forensic indicators extracted from the current case portfolio.</p>
+            {% endif %}
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Tab Styles and Javascript Switcher -->
+<style>
+    .tab-btn {
+        background: transparent !important;
+        border: none !important;
+        border-bottom: 2px solid transparent !important;
+        color: #94a3b8 !important;
+        padding: 10px 18px !important;
+        font-weight: 500 !important;
+        font-size: 14px !important;
+        cursor: pointer !important;
+        border-radius: 0 !important;
+        transition: all 0.2s ease !important;
+        box-shadow: none !important;
+        transform: none !important;
+    }
+    .tab-btn:hover {
+        color: #ffffff !important;
+    }
+    .tab-btn.active {
+        color: #00c8ff !important;
+        border-bottom-color: #00c8ff !important;
+        font-weight: 600 !important;
+    }
+</style>
+
+<script>
+    let network = null;
+    function switchTab(evt, tabId) {
+        const contents = document.querySelectorAll(".tab-content");
+        contents.forEach(content => {
+            content.style.display = "none";
+        });
+        
+        const buttons = document.querySelectorAll(".tab-btn");
+        buttons.forEach(btn => {
+            btn.classList.remove("active");
+        });
+        
+        document.getElementById(tabId).style.display = "block";
+        evt.currentTarget.classList.add("active");
+
+        if (tabId === 'tab-graph') {
+            initRelationshipGraph();
+        }
+    }
+
+    let allNodes = [];
+    let allEdges = [];
+    let nodesDataSet = null;
+    let edgesDataSet = null;
+    let currentIsolatedNode = null;
+    let isPhysicsActive = true;
+
+    function initRelationshipGraph() {
+        if (network !== null) {
+            setTimeout(() => { network.fit(); }, 50);
+            return;
+        }
+        
+        const container = document.getElementById('vis-network');
+        fetch("{{ url_for('cases.case_graph_data', case_id=case.id) }}")
+            .then(res => res.json())
+            .then(data => {
+                allNodes = data.nodes || [];
+                allEdges = data.edges || [];
+                const summary = data.summary || {};
+
+                // Update Intelligence Summary UI
+                document.getElementById('summary-nodes-count').innerText = summary.totalEntities || 0;
+                document.getElementById('summary-edges-count').innerText = summary.totalRelationships || 0;
+
+                // Most Connected list
+                const mcContainer = document.getElementById('summary-most-connected');
+                mcContainer.innerHTML = '';
+                if (summary.mostConnected && summary.mostConnected.length > 0) {
+                    summary.mostConnected.forEach(item => {
+                        const span = document.createElement('span');
+                        span.style.fontSize = '11.5px';
+                        span.style.color = '#cbd5e1';
+                        span.innerText = `● ${item}`;
+                        mcContainer.appendChild(span);
+                    });
+                } else {
+                    mcContainer.innerHTML = '<span style="font-style: italic; color: var(--text-muted);">None.</span>';
+                }
+
+                // High Risk
+                const hrContainer = document.getElementById('summary-high-risk');
+                hrContainer.innerHTML = '';
+                if (summary.highRiskClusters && summary.highRiskClusters.length > 0) {
+                    summary.highRiskClusters.forEach(item => {
+                        const span = document.createElement('span');
+                        span.style.fontSize = '11.5px';
+                        span.style.color = '#ef4444';
+                        span.innerText = `⚠️ ${item}`;
+                        hrContainer.appendChild(span);
+                    });
+                } else {
+                    hrContainer.innerHTML = '<span style="font-style: italic; color: var(--text-muted);">None.</span>';
+                }
+
+                // Aliases
+                const aliasContainer = document.getElementById('summary-aliases');
+                aliasContainer.innerHTML = '';
+                if (summary.potentialAliases && summary.potentialAliases.length > 0) {
+                    summary.potentialAliases.forEach(item => {
+                        const span = document.createElement('span');
+                        span.style.fontSize = '11px';
+                        span.style.color = '#ec4899';
+                        span.style.fontFamily = 'Share Tech Mono, monospace';
+                        span.innerText = `🔗 Alias: ${item}`;
+                        aliasContainer.appendChild(span);
+                    });
+                } else {
+                    aliasContainer.innerHTML = '<span style="font-style: italic; color: var(--text-muted);">No aliases matched.</span>';
+                }
+
+                // Insights
+                const insContainer = document.getElementById('summary-insights');
+                insContainer.innerHTML = '';
+                if (summary.keyInvestigationInsights && summary.keyInvestigationInsights.length > 0) {
+                    summary.keyInvestigationInsights.forEach(item => {
+                        const li = document.createElement('li');
+                        li.innerText = item;
+                        insContainer.appendChild(li);
+                    });
+                } else {
+                    insContainer.innerHTML = '<li style="font-style: italic; list-style-type: none;">No insights resolved.</li>';
+                }
+
+                // Setup vis DataSets
+                nodesDataSet = new vis.DataSet([]);
+                edgesDataSet = new vis.DataSet([]);
+
+                // Apply initial filters & populate datasets
+                applyFilters();
+
+                const graphData = { nodes: nodesDataSet, edges: edgesDataSet };
+                const options = {
+                    nodes: {
+                        font: {
+                            color: '#ffffff',
+                            size: 11,
+                            face: 'Outfit'
+                        },
+                        borderWidth: 2,
+                        shadow: {
+                            enabled: true,
+                            color: 'rgba(0,0,0,0.5)',
+                            size: 3,
+                            x: 1,
+                            y: 1
+                        }
+                    },
+                    edges: {
+                        color: {
+                            color: '#475569',
+                            highlight: '#00c8ff',
+                            hover: '#38bdf8'
+                        },
+                        width: 1.5,
+                        font: {
+                            color: '#94a3b8',
+                            size: 10,
+                            face: 'Outfit',
+                            background: '#080c16'
+                        },
+                        arrows: {
+                            to: { enabled: true, scaleFactor: 0.6 }
+                        },
+                        smooth: {
+                            enabled: true,
+                            type: 'dynamic',
+                            roundness: 0.5
+                        }
+                    },
+                    interaction: {
+                        hover: true,
+                        navigationButtons: false,
+                        keyboard: false
+                    },
+                    physics: {
+                        stabilization: {
+                            iterations: 150,
+                            fit: true
+                        },
+                        barnesHut: {
+                            gravitationalConstant: -1800,
+                            centralGravity: 0.35,
+                            springLength: 90,
+                            springConstant: 0.04
+                        }
+                    }
+                };
+
+                network = new vis.Network(container, graphData, options);
+
+                // Wire click events
+                network.on("click", function(params) {
+                    onGraphClick(params);
+                });
+
+                network.on("doubleClick", function(params) {
+                    if (params.nodes && params.nodes.length > 0) {
+                        const nodeId = params.nodes[0];
+                        isolateNodeById(nodeId);
+                    } else {
+                        clearIsolation();
+                    }
+                });
+
+                network.on("dragEnd", function(params) {
+                    if (params.nodes && params.nodes.length > 0) {
+                        const nodeId = params.nodes[0];
+                        // If node is dragged and pinned, make sure physics is false
+                        const pinned = document.getElementById('inspect-node-pin');
+                        const isPinned = pinned && pinned.checked;
+                        if (isPinned) {
+                            nodesDataSet.update({id: nodeId, physics: false});
+                        }
+                    }
+                });
+            })
+            .catch(err => {
+                console.error("Failed to load graph data:", err);
+            });
+    }
+
+    // Handles filtering nodes and edges based on inputs
+    function applyFilters() {
+        if (!nodesDataSet || !edgesDataSet) return;
+
+        const searchQuery = (document.getElementById('graph-search').value || '').trim().toLowerCase();
+        const confidenceFilter = document.getElementById('graph-confidence').value;
+        const riskFilter = document.getElementById('graph-risk-filter').value;
+        const dateFilter = document.getElementById('graph-date-filter').value;
+        const sourceFilter = document.getElementById('graph-source-filter').value;
+        const clusterFilter = document.getElementById('graph-cluster-filter').value;
+        
+        // Gather selected groups
+        const checkedGroups = [];
+        document.querySelectorAll('.entity-filter-chk').forEach(chk => {
+            if (chk.checked) {
+                checkedGroups.push(chk.value);
+            }
+        });
+
+        // Filter Nodes
+        let filteredNodes = allNodes.filter(node => {
+            if (!checkedGroups.includes(node.group)) {
+                return false;
+            }
+            if (searchQuery) {
+                const labelMatch = (node.label || '').toLowerCase().includes(searchQuery);
+                const metadataMatch = node.metadata ? Object.values(node.metadata).some(val => String(val).toLowerCase().includes(searchQuery)) : false;
+                if (!labelMatch && !metadataMatch) {
+                    return false;
+                }
+            }
+            if (riskFilter !== 'All') {
+                const risk = node.riskScore || 0;
+                if (riskFilter === 'High' && risk < 70) return false;
+                if (riskFilter === 'MediumHigh' && risk < 40) return false;
+                if (riskFilter === 'Low' && risk >= 40) return false;
+            }
+            if (dateFilter !== 'All') {
+                const discDateStr = node.dateDiscovered || '';
+                if (discDateStr) {
+                    const discDate = new Date(discDateStr);
+                    const now = new Date();
+                    const diffTime = Math.abs(now - discDate);
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    if (dateFilter === '24h' && diffDays > 1) return false;
+                    if (dateFilter === '7d' && diffDays > 7) return false;
+                } else {
+                    return false;
+                }
+            }
+            return true;
+        });
+
+        // Filter Edges
+        const filteredNodeIds = new Set(filteredNodes.map(n => n.id));
+        let filteredEdges = allEdges.filter(edge => {
+            if (!filteredNodeIds.has(edge.from) || !filteredNodeIds.has(edge.to)) {
+                return false;
+            }
+            if (confidenceFilter === 'High' && edge.confidence !== 'High') {
+                return false;
+            }
+            if (confidenceFilter === 'Medium' && !['High', 'Medium'].includes(edge.confidence)) {
+                return false;
+            }
+            if (sourceFilter !== 'All' && edge.source !== sourceFilter) {
+                return false;
+            }
+            return true;
+        });
+
+        // Apply Cluster Highlights/Filtering
+        if (clusterFilter !== 'All') {
+            const nodeDegrees = {};
+            filteredEdges.forEach(e => {
+                nodeDegrees[e.from] = (nodeDegrees[e.from] || 0) + 1;
+                nodeDegrees[e.to] = (nodeDegrees[e.to] || 0) + 1;
+            });
+
+            if (clusterFilter === 'Scam') {
+                const scamNodes = new Set();
+                filteredNodes.forEach(n => {
+                    const label = n.label.toLowerCase();
+                    const metaStr = JSON.stringify(n.metadata || {}).toLowerCase();
+                    if (label.includes('scam') || label.includes('fraud') || metaStr.includes('scam') || metaStr.includes('fraud')) {
+                        scamNodes.add(n.id);
+                    }
+                });
+                filteredEdges.forEach(e => {
+                    if (scamNodes.has(e.from)) scamNodes.add(e.to);
+                    if (scamNodes.has(e.to)) scamNodes.add(e.from);
+                });
+                filteredNodes = filteredNodes.filter(n => scamNodes.has(n.id));
+                filteredEdges = filteredEdges.filter(e => scamNodes.has(e.from) && scamNodes.has(e.to));
+
+            } else if (clusterFilter === 'Alias') {
+                const aliasNodes = new Set();
+                filteredEdges.forEach(e => {
+                    if (e.relationType === 'possible_alias') {
+                        aliasNodes.add(e.from);
+                        aliasNodes.add(e.to);
+                    }
+                });
+                filteredNodes = filteredNodes.filter(n => aliasNodes.has(n.id));
+                filteredEdges = filteredEdges.filter(e => e.relationType === 'possible_alias');
+
+            } else if (clusterFilter === 'Infrastructure') {
+                const infraGroups = ['indicator_domain', 'indicator_url', 'indicator_ip', 'website', 'domain', 'url', 'ip'];
+                const infraNodes = new Set();
+                filteredNodes.forEach(n => {
+                    if (infraGroups.includes(n.group) || n.entityType === 'Domain' || n.entityType === 'URL' || n.entityType === 'IP Address' || n.entityType === 'Website') {
+                        infraNodes.add(n.id);
+                    }
+                });
+                filteredEdges.forEach(e => {
+                    if (infraNodes.has(e.from)) infraNodes.add(e.to);
+                    if (infraNodes.has(e.to)) infraNodes.add(e.from);
+                });
+                filteredNodes = filteredNodes.filter(n => infraNodes.has(n.id));
+                filteredEdges = filteredEdges.filter(e => infraNodes.has(e.from) && infraNodes.has(e.to));
+
+            } else if (clusterFilter === 'Hubs') {
+                const hubNodes = new Set();
+                filteredNodes.forEach(n => {
+                    if ((nodeDegrees[n.id] || 0) >= 3) {
+                        hubNodes.add(n.id);
+                    }
+                });
+                filteredEdges.forEach(e => {
+                    if (hubNodes.has(e.from) || hubNodes.has(e.to)) {
+                        hubNodes.add(e.from);
+                        hubNodes.add(e.to);
+                    }
+                });
+                filteredNodes = filteredNodes.filter(n => hubNodes.has(n.id));
+                filteredEdges = filteredEdges.filter(e => hubNodes.has(e.from) && hubNodes.has(e.to));
+
+            } else if (clusterFilter === 'Contacts') {
+                const contactNodes = new Set();
+                filteredNodes.forEach(n => {
+                    if (['indicator_email', 'indicator_phone'].includes(n.group) && (nodeDegrees[n.id] || 0) > 1) {
+                        contactNodes.add(n.id);
+                    }
+                });
+                filteredEdges.forEach(e => {
+                    if (contactNodes.has(e.from) || contactNodes.has(e.to)) {
+                        contactNodes.add(e.from);
+                        contactNodes.add(e.to);
+                    }
+                });
+                filteredNodes = filteredNodes.filter(n => contactNodes.has(n.id));
+                filteredEdges = filteredEdges.filter(e => contactNodes.has(e.from) && contactNodes.has(e.to));
+
+            } else if (clusterFilter === 'Isolated') {
+                const isolatedNodes = new Set();
+                filteredNodes.forEach(n => {
+                    if ((nodeDegrees[n.id] || 0) <= 1) {
+                        isolatedNodes.add(n.id);
+                    }
+                });
+                filteredNodes = filteredNodes.filter(n => isolatedNodes.has(n.id));
+                filteredEdges = filteredEdges.filter(e => isolatedNodes.has(e.from) && isolatedNodes.has(e.to));
+            }
+        }
+
+        if (currentIsolatedNode) {
+            const neighborhood = getNeighborhood(currentIsolatedNode, filteredEdges);
+            filteredNodes = filteredNodes.filter(n => neighborhood.nodes.has(n.id));
+            filteredEdges = filteredEdges.filter(e => neighborhood.edges.has(e.id));
+        }
+
+        // Push updates to vis DataSets
+        const nodeIdsInDataSet = new Set(nodesDataSet.getIds());
+        const edgeIdsInDataSet = new Set(edgesDataSet.getIds());
+
+        const nodesToAdd = filteredNodes.filter(n => !nodeIdsInDataSet.has(n.id));
+        const nodeIdsToRemove = [...nodeIdsInDataSet].filter(id => !filteredNodes.some(n => n.id === id));
+        const nodesToUpdate = filteredNodes.filter(n => nodeIdsInDataSet.has(n.id));
+
+        nodesDataSet.remove(nodeIdsToRemove);
+        nodesDataSet.add(nodesToAdd);
+        nodesDataSet.update(nodesToUpdate);
+
+        filteredEdges.forEach((e, idx) => {
+            if (!e.id) e.id = `edge_${e.from}_${e.to}_${idx}`;
+        });
+        const finalEdgeIds = new Set(filteredEdges.map(e => e.id));
+        const edgeIdsToRemove = [...edgeIdsInDataSet].filter(id => !finalEdgeIds.has(id));
+        const edgesToAdd = filteredEdges.filter(e => !edgeIdsInDataSet.has(e.id));
+        const edgesToUpdate = filteredEdges.filter(e => edgeIdsInDataSet.has(e.id));
+
+        edgesDataSet.remove(edgeIdsToRemove);
+        edgesDataSet.add(edgesToAdd);
+        edgesDataSet.update(edgesToUpdate);
+    }
+
+    // Helper to extract neighbors of a node
+    function getNeighborhood(nodeId, edgeList) {
+        const neighbors = new Set([nodeId]);
+        const connectedEdges = new Set();
+        edgeList.forEach(edge => {
+            if (edge.from === nodeId) {
+                neighbors.add(edge.to);
+                connectedEdges.add(edge.id);
+            } else if (edge.to === nodeId) {
+                neighbors.add(edge.from);
+                connectedEdges.add(edge.id);
+            }
+        });
+        return { nodes: neighbors, edges: connectedEdges };
+    }
+
+    function onGraphClick(params) {
+        const emptyState = document.getElementById('inspector-empty');
+        const nodePanel = document.getElementById('inspector-node');
+        const edgePanel = document.getElementById('inspector-edge');
+
+        // Reset display
+        emptyState.style.display = 'none';
+        nodePanel.style.display = 'none';
+        edgePanel.style.display = 'none';
+
+        if (params.nodes && params.nodes.length > 0) {
+            const nodeId = params.nodes[0];
+            const node = nodesDataSet.get(nodeId);
+            if (!node) return;
+
+            nodePanel.style.display = 'flex';
+            
+            // Set Badge style & name
+            const badge = document.getElementById('inspect-node-badge');
+            badge.innerText = node.entityType || 'Entity';
+            badge.className = 'badge-role';
+            
+            // Customize badge colors based on group
+            if (node.group === 'case') {
+                badge.style.background = 'rgba(59, 130, 246, 0.1)';
+                badge.style.color = '#3b82f6';
+                badge.style.borderColor = 'rgba(59,130,246,0.2)';
+            } else if (node.group === 'alert') {
+                badge.style.background = 'rgba(239, 68, 68, 0.1)';
+                badge.style.color = '#ef4444';
+                badge.style.borderColor = 'rgba(239,68,68,0.2)';
+            } else if (node.group === 'investigation') {
+                badge.style.background = 'rgba(250, 204, 21, 0.1)';
+                badge.style.color = '#facc15';
+                badge.style.borderColor = 'rgba(250,204,21,0.2)';
+            } else if (node.group === 'evidence') {
+                badge.style.background = 'rgba(34, 197, 94, 0.1)';
+                badge.style.color = '#22c55e';
+                badge.style.borderColor = 'rgba(34,197,94,0.2)';
+            } else {
+                badge.style.background = 'rgba(168, 85, 247, 0.1)';
+                badge.style.color = '#a855f7';
+                badge.style.borderColor = 'rgba(168,85,247,0.2)';
+            }
+
+            document.getElementById('inspect-node-title').innerText = node.label.replace('\n', ' ');
+            
+            // Check pin status
+            const pinCheckbox = document.getElementById('inspect-node-pin');
+            pinCheckbox.checked = (node.physics === false);
+            pinCheckbox.dataset.nodeId = nodeId;
+            
+            // Update Threat Risk Level bar
+            const risk = node.riskScore || 20;
+            const riskBar = document.getElementById('inspect-node-risk-bar');
+            const riskText = document.getElementById('inspect-node-risk-text');
+            riskBar.style.width = risk + '%';
+            if (risk >= 70) {
+                riskBar.style.backgroundColor = '#ef4444';
+            } else if (risk >= 40) {
+                riskBar.style.backgroundColor = '#facc15';
+            } else {
+                riskBar.style.backgroundColor = '#22c55e';
+            }
+            riskText.innerText = 'Risk Score: ' + risk + '/100';
+
+            // Generate metadata rows
+            const rowsContainer = document.getElementById('inspect-node-meta-rows');
+            rowsContainer.innerHTML = '';
+            
+            if (node.metadata) {
+                Object.entries(node.metadata).forEach(([key, val]) => {
+                    const div = document.createElement('div');
+                    div.style.borderBottom = '1px solid rgba(255,255,255,0.03)';
+                    div.style.paddingBottom = '6px';
+                    
+                    const label = document.createElement('span');
+                    label.style.fontSize = '9.5px';
+                    label.style.color = 'var(--text-muted)';
+                    label.style.display = 'block';
+                    label.style.textTransform = 'uppercase';
+                    label.innerText = key;
+
+                    const value = document.createElement('span');
+                    value.style.fontSize = '12px';
+                    value.style.color = '#e2e8f0';
+                    value.style.fontFamily = ['UPI ID', 'Value', 'Crypto Wallet', 'Resource/Path', 'Created At', 'Ingested At', 'Last Updated'].includes(key) ? 'Share Tech Mono, monospace' : 'inherit';
+                    value.style.wordBreak = 'break-all';
+                    value.innerText = val;
+
+                    div.appendChild(label);
+                    div.appendChild(value);
+                    rowsContainer.appendChild(div);
+                });
+            } else {
+                rowsContainer.innerHTML = '<span style="font-style: italic; color: var(--text-muted);">No metadata fields registered.</span>';
+            }
+
+            // Quick Actions link button if applicable
+            const actionContainer = document.getElementById('inspect-node-link-btn');
+            actionContainer.innerHTML = '';
+            if (node.group === 'case' && nodeId !== 'case_' + {{ case.id }}) {
+                const cleanId = nodeId.replace('case_', '');
+                actionContainer.innerHTML = `<a href="/case/${cleanId}" class="btn-view" style="display: block; padding: 8px; text-decoration: none; font-size: 12px; font-weight: bold; border-radius: 6px;">📂 Go to Case Portfolio</a>`;
+            } else if (node.group === 'alert') {
+                const cleanId = nodeId.replace('alert_', '');
+                actionContainer.innerHTML = `<a href="/alert/${cleanId}" target="_blank" class="btn-view" style="display: block; padding: 8px; text-decoration: none; font-size: 12px; font-weight: bold; border-radius: 6px;">👁️ Inspect Alert Detail Page</a>`;
+            } else if (node.group === 'investigation') {
+                const cleanId = nodeId.replace('inv_', '');
+                actionContainer.innerHTML = `<a href="/investigation/${cleanId}" target="_blank" class="btn-view" style="display: block; padding: 8px; text-decoration: none; font-size: 12px; font-weight: bold; border-radius: 6px;">⚡ Inspect OSINT Results</a>`;
+            } else if (node.group.startsWith('indicator') || ['person', 'device', 'website', 'organization'].includes(node.group)) {
+                const meta = node.metadata || {};
+                const val = meta.Value || meta.Name || '';
+                actionContainer.innerHTML = `<a href="/search?query=${encodeURIComponent(val)}" class="btn-view" style="display: block; padding: 8px; text-decoration: none; font-size: 12px; font-weight: bold; border-radius: 6px;">🔍 Global Intel Search</a>`;
+            }
+
+        } else if (params.edges && params.edges.length > 0) {
+            const edgeId = params.edges[0];
+            const edge = edgesDataSet.get(edgeId);
+            if (!edge) return;
+
+            edgePanel.style.display = 'flex';
+            document.getElementById('inspect-edge-title').innerText = edge.label || edge.relationType || 'Connection';
+            
+            const confBadge = document.getElementById('inspect-edge-confidence');
+            confBadge.innerText = edge.confidence || 'Medium';
+            if (edge.confidence === 'High') {
+                confBadge.style.background = 'rgba(34, 197, 94, 0.1)';
+                confBadge.style.color = '#22c55e';
+                confBadge.style.borderColor = 'rgba(34,197,94,0.2)';
+            } else if (edge.confidence === 'Medium') {
+                confBadge.style.background = 'rgba(250, 204, 21, 0.1)';
+                confBadge.style.color = '#facc15';
+                confBadge.style.borderColor = 'rgba(250,204,21,0.2)';
+            } else {
+                confBadge.style.background = 'rgba(239, 68, 68, 0.1)';
+                confBadge.style.color = '#ef4444';
+                confBadge.style.borderColor = 'rgba(239,68,68,0.2)';
+            }
+
+            document.getElementById('inspect-edge-source').innerText = edge.source || 'Threat Ingest Rules';
+            
+            // Format Timestamp
+            const t = edge.timestamp || '';
+            document.getElementById('inspect-edge-time').innerText = t ? t.replace('T', ' ').replace('Z', ' UTC') : 'Not available';
+            
+            // Supporting Evidence
+            document.getElementById('inspect-edge-evidence').innerText = edge.evidence || 'No supporting evidence description loaded.';
+        } else {
+            emptyState.style.display = 'block';
+        }
+    }
+
+    // Toggle Pin node
+    function onPinToggleChecked(chk) {
+        const nodeId = chk.dataset.nodeId;
+        if (!nodeId || !nodesDataSet) return;
+
+        const isPinned = chk.checked;
+        nodesDataSet.update({ id: nodeId, physics: !isPinned });
+        
+        if (network) {
+            network.setSize("100%", "100%");
+        }
+    }
+
+    // Dynamic expanded OSINT node trigger
+    function expandSelectedNode() {
+        if (!network || !nodesDataSet) return;
+        const selected = network.getSelectedNodes();
+        if (selected.length === 0) return;
+        
+        const nodeId = selected[0];
+        
+        const btn = document.getElementById('btn-node-expand');
+        const oldText = btn.innerText;
+        btn.innerText = "⏳ Expanding...";
+        btn.disabled = true;
+
+        const csrfToken = "{{ csrf_token() }}";
+        fetch(`/case/{{ case.id }}/expand-node/${encodeURIComponent(nodeId)}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+                'X-CSRF-Token': csrfToken
+            }
+        })
+        .then(res => {
+            if (!res.ok) throw new Error("Expand node failed: " + res.status);
+            return res.json();
+        })
+        .then(data => {
+            btn.innerText = oldText;
+            btn.disabled = false;
+
+            if (data.nodes && data.nodes.length > 0) {
+                const newNodes = data.nodes.filter(n => {
+                    const exists = nodesDataSet.get(n.id);
+                    return !exists;
+                });
+                
+                nodesDataSet.add(newNodes);
+                
+                newNodes.forEach(n => {
+                    if (!allNodes.some(x => x.id === n.id)) {
+                        allNodes.push(n);
+                    }
+                });
+
+                const newEdges = data.edges.filter(e => {
+                    const exists = edgesDataSet.get(e.id);
+                    return !exists;
+                });
+                edgesDataSet.add(newEdges);
+                newEdges.forEach(e => {
+                    if (!allEdges.some(x => x.id === e.id)) {
+                        allEdges.push(e);
+                    }
+                });
+
+                applyFilters();
+                network.fit({ animation: { duration: 1000, easingFunction: 'easeInOutQuad' } });
+                
+                document.getElementById('summary-nodes-count').innerText = allNodes.length;
+                document.getElementById('summary-edges-count').innerText = allEdges.length;
+            }
+        })
+        .catch(err => {
+            btn.innerText = oldText;
+            btn.disabled = false;
+            console.error("Failed to expand node:", err);
+            alert("Node expansion failed. Check console logs.");
+        });
+    }
+
+    // Isolate a node neighborhood
+    function isolateSelectedNode() {
+        if (!network) return;
+        const selected = network.getSelectedNodes();
+        if (selected.length > 0) {
+            isolateNodeById(selected[0]);
+        }
+    }
+
+    function isolateNodeById(nodeId) {
+        currentIsolatedNode = nodeId;
+        applyFilters();
+        if (network) {
+            setTimeout(() => { network.fit(); }, 50);
+        }
+    }
+
+    // Clear isolation view
+    function clearIsolation() {
+        currentIsolatedNode = null;
+        applyFilters();
+        if (network) {
+            setTimeout(() => { network.fit(); }, 50);
+        }
+    }
+
+    // Fit Camera reset
+    function resetGraphFocus() {
+        if (network) {
+            network.fit({ animation: true });
+        }
+    }
+
+    // Freeze / Unfreeze physics
+    function togglePhysics() {
+        if (!network) return;
+        isPhysicsActive = !isPhysicsActive;
+        
+        network.setOptions({
+            physics: { enabled: isPhysicsActive }
+        });
+
+        const btn = document.getElementById('btn-physics-toggle');
+        if (isPhysicsActive) {
+            btn.innerText = '🔓 Physics: Active';
+            btn.style.color = 'var(--text-color)';
+        } else {
+            btn.innerText = '🔒 Physics: Frozen';
+            btn.style.color = '#ef4444';
+        }
+    }
+
+    // AI Copilot Integration Scripts
+    function sendQuickPrompt(promptText) {
+        document.getElementById('copilot-input').value = promptText;
+        submitCopilotMessage();
+    }
+
+    function submitCopilotMessage() {
+        const input = document.getElementById('copilot-input');
+        const queryText = input.value.trim();
+        if (!queryText) return;
+
+        input.value = '';
+
+        const pane = document.getElementById('copilot-chat-pane');
+        const userBubble = document.createElement('div');
+        userBubble.className = 'copilot-bubble';
+        userBubble.style.alignSelf = 'flex-end';
+        userBubble.style.maxWidth = '80%';
+        userBubble.style.background = 'linear-gradient(135deg, #00c8ff 0%, #3b82f6 100%)';
+        userBubble.style.color = '#080d1a';
+        userBubble.style.padding = '12px 16px';
+        userBubble.style.borderRadius = '8px';
+        userBubble.style.fontSize = '13.5px';
+        userBubble.style.lineHeight = '1.5';
+        userBubble.style.fontWeight = '500';
+        userBubble.textContent = queryText;
+        pane.appendChild(userBubble);
+        pane.scrollTop = pane.scrollHeight;
+
+        const loader = document.getElementById('copilot-loader');
+        loader.style.display = 'flex';
+
+        const csrfToken = "{{ csrf_token() }}";
+        fetch("{{ url_for('cases.case_copilot', case_id=case.id) }}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+                'X-CSRF-Token': csrfToken
+            },
+            body: JSON.stringify({ message: queryText })
+        })
+        .then(res => {
+            if (!res.ok) {
+                throw new Error("HTTP error " + res.status);
+            }
+            return res.json();
+        })
+        .then(data => {
+            loader.style.display = 'none';
+
+            const assistantBubble = document.createElement('div');
+            assistantBubble.className = 'copilot-bubble';
+            assistantBubble.style.alignSelf = 'flex-start';
+            assistantBubble.style.maxWidth = '80%';
+            assistantBubble.style.background = 'var(--card-bg)';
+            assistantBubble.style.border = '1px solid var(--card-border)';
+            assistantBubble.style.padding = '12px 16px';
+            assistantBubble.style.borderRadius = '8px';
+            assistantBubble.style.fontSize = '13.5px';
+            assistantBubble.style.lineHeight = '1.5';
+
+            const header = document.createElement('p');
+            header.style.margin = '0 0 4px 0';
+            header.style.fontWeight = '600';
+            header.style.color = 'var(--primary-color)';
+            header.textContent = '🤖 Copilot Assistant';
+            assistantBubble.appendChild(header);
+
+            const rawResponse = data.response || "No response received.";
+            const formattedHtml = formatMarkdown(rawResponse);
+            
+            const content = document.createElement('div');
+            content.style.margin = '0';
+            content.style.color = 'var(--text-color)';
+            content.innerHTML = formattedHtml;
+            assistantBubble.appendChild(content);
+
+            pane.appendChild(assistantBubble);
+            pane.scrollTop = pane.scrollHeight;
+        })
+        .catch(err => {
+            loader.style.display = 'none';
+            console.error("Copilot error:", err);
+            
+            const errorBubble = document.createElement('div');
+            errorBubble.style.alignSelf = 'flex-start';
+            errorBubble.style.maxWidth = '80%';
+            errorBubble.style.background = 'rgba(239, 68, 68, 0.1)';
+            errorBubble.style.border = '1px solid rgba(239, 68, 68, 0.2)';
+            errorBubble.style.padding = '12px 16px';
+            errorBubble.style.borderRadius = '8px';
+            errorBubble.style.fontSize = '13.5px';
+            errorBubble.style.color = '#f87171';
+            errorBubble.textContent = "Error communicating with AI Copilot. Please check console logs or confirm configuration settings.";
+            
+            pane.appendChild(errorBubble);
+            pane.scrollTop = pane.scrollHeight;
+        });
+    }
+
+    function formatMarkdown(text) {
+        if (!text) return "";
+        let html = text
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+
+        html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        html = html.replace(/`(.*?)`/g, '<code style="background: rgba(255,255,255,0.06); padding: 2px 4px; border-radius: 4px; font-family: \'Share Tech Mono\', monospace; font-size: 12px; color: #a855f7;">$1</code>');
+        html = html.replace(/^### (.*?)$/gm, '<h3 style="margin: 12px 0 6px 0; color: var(--text-title); font-size: 15px; font-weight: 700;">$1</h3>');
+        html = html.replace(/^## (.*?)$/gm, '<h2 style="margin: 16px 0 8px 0; color: var(--text-title); font-size: 17px; font-weight: 700; border-bottom: 1px solid var(--topbar-border); padding-bottom: 4px;">$1</h2>');
+        html = html.replace(/^[-\*] (.*?)$/gm, '<li style="margin-left: 15px; margin-bottom: 4px;">$1</li>');
+        html = html.replace(/\n/g, '<br>');
+
+        return html;
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Telegram Monitor - SOCMINT Platform{% endblock %}
+
+{% block page_title %}📡 Telegram Live Threat Monitor{% endblock %}
+{% block page_subtitle %}Simulated interface tracking intercepted Telegram message traffic. Raw payloads are passed to the AI scam classifiers in real-time.{% endblock %}
+
+{% block content %}
+<!-- Intercept Stats -->
+<div class="cards">
+    <div class="card">
+        <h3>Total Messages Scanned</h3>
+        <h1>{{ total_messages }}</h1>
+    </div>
+    
+    <div class="card">
+        <h3>Flagged Scam Threats</h3>
+        <h1 class="high">{{ flagged_messages }}</h1>
+    </div>
+    
+    <div class="card">
+        <h3>Clean Intercepts</h3>
+        <h1 class="status-complete">{{ clean_messages }}</h1>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1.8fr; gap: 25px; margin-bottom: 30px;">
+    
+    <!-- Left Column: Simulate Ingestion & Templates -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- Simulate Form -->
+        <div class="panel" style="margin: 0;">
+            <h2>Simulate Target Telegram Message</h2>
+            <form method="POST" action="{{ url_for('telegram.simulate_message') }}">
+                <label for="username">Target User Handle</label>
+                <input type="text" id="username" name="username" value="@scam_broker_9" required style="background: #0b1020;">
+                
+                <label for="user_id">External User ID</label>
+                <input type="text" id="user_id" name="user_id" value="550183918" required style="background: #0b1020; font-family: 'Share Tech Mono', monospace;">
+                
+                <label for="message_body">Raw Message Text</label>
+                <textarea id="message_body" name="message_body" placeholder="Type message payload here..." required style="height: 120px; background: #0b1020; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; width: 100%; padding: 12px; outline: none; margin-bottom: 15px; font-size: 14px; font-family: inherit;"></textarea>
+                
+                <button type="submit" style="width: 100%;">📡 Inject Message into Monitor</button>
+            </form>
+        </div>
+
+        <!-- Preset Templates for presentations -->
+        <div class="panel" style="margin: 0;">
+            <h2>Scam Template presets</h2>
+            <p style="color: #94a3b8; font-size: 13px; margin-bottom: 15px;">Click a template below to auto-populate the simulator form above with threat signatures.</p>
+            
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                <button onclick="fillTemplate('@crypto_double_bot', '891028310', 'CONGRATULATIONS! You won 0.5 BTC. Deposit 0.05 BTC immediately to verify your wallet and withdraw your guaranteed double returns!')" 
+                        style="background: rgba(0, 200, 255, 0.05); border: 1px solid rgba(0, 200, 255, 0.15); color: #00c8ff; text-align: left; padding: 10px; font-size: 13px; font-weight: normal; border-radius: 6px;">
+                    📈 <strong>Investment/Giveaway Scam:</strong> BTC Multiplier Giveaway
+                </button>
+
+                <button onclick="fillTemplate('@meta_helpdesk_support', '720193810', 'System Notification: Your account password has been compromised. Verify your identity immediately or face locking. Click here: http://link-verify.net/credentials')" 
+                        style="background: rgba(250, 204, 21, 0.05); border: 1px solid rgba(250, 204, 21, 0.15); color: #facc15; text-align: left; padding: 10px; font-size: 13px; font-weight: normal; border-radius: 6px;">
+                    ⚠️ <strong>Phishing:</strong> Impersonation Credential Harvesting
+                </button>
+
+                <button onclick="fillTemplate('@loan_agent_aman', '521938102', 'Instant UPI loans approval within 5 minutes. No interest rate! Validate your bank account details or make a GPay/PhonePe transfer to lock rate.')" 
+                        style="background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.15); color: #f87171; text-align: left; padding: 10px; font-size: 13px; font-weight: normal; border-radius: 6px;">
+                    🚨 <strong>Financial Fraud:</strong> Fake UPI Loan scam
+                </button>
+
+                <button onclick="fillTemplate('@standard_user', '330192831', 'Hey raj, are we meeting at the cyber awareness coursework demonstration tomorrow? Let me know.')" 
+                        style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); color: #cbd5e1; text-align: left; padding: 10px; font-size: 13px; font-weight: normal; border-radius: 6px;">
+                    ✅ <strong>Clean Message:</strong> Standard Conversation
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Right Column: Raw Intercepts Log Feed -->
+    <div class="panel" style="margin: 0; display: flex; flex-direction: column;">
+        <div style="display: flex; justify-content: space-between; border-bottom: 2px solid rgba(255,255,255,0.08); padding-bottom: 15px; margin-bottom: 20px;">
+            <h2>Live Captured Channels Intercepts</h2>
+            <span class="status-running" style="font-size: 13px; font-weight: bold;">● Active Bot scanning</span>
+        </div>
+        
+        <div style="display: flex; flex-direction: column; gap: 15px; max-height: 520px; overflow-y: auto; padding-right: 5px;">
+            {% if messages %}
+                {% for msg in messages %}
+                <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 15px; border-left: 4px solid {% if msg.status == 'Flagged' %}#ef4444{% else %}#22c55e{% endif %};">
+                    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">
+                        <div>
+                            <strong style="color: #ffffff; font-size: 14px;">{{ msg.username }}</strong>
+                            <span style="font-size: 11px; color: #94a3b8; font-family: 'Share Tech Mono', monospace; display: block; margin-top: 2px;">
+                                ID: {{ msg.user_id }} | {{ msg.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                            </span>
+                        </div>
+                        
+                        <div style="text-align: right;">
+                            {% if msg.status == 'Flagged' %}
+                                <span class="severity-critical" style="background: rgba(239, 68, 68, 0.15); padding: 2px 8px; border-radius: 4px; font-size: 11px;">
+                                    {{ msg.category | upper }}
+                                </span>
+                                <span style="display: block; font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #ef4444; font-weight: bold; margin-top: 4px;">
+                                    Risk: {{ msg.risk_score }}%
+                                </span>
+                            {% else %}
+                                <span class="status-complete" style="background: rgba(34, 197, 94, 0.15); padding: 2px 8px; border-radius: 4px; font-size: 11px;">
+                                    CLEAN
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <p style="color: #cbd5e1; font-size: 14px; line-height: 1.5; font-family: 'Share Tech Mono', monospace; background: #0b1020; padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.03);">
+                        {{ msg.message_body }}
+                    </p>
+
+                    {% if msg.status == 'Flagged' %}
+                    <p style="color: #f87171; font-size: 12px; margin-top: 8px; font-style: italic; line-height: 1.4;">
+                        <strong>AI Discovery:</strong> {{ msg.explanation }}
+                    </p>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <p style="color: #94a3b8; font-style: italic; text-align: center; margin-top: 50px;">No messages intercepted on simulated bot hooks.</p>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+
+<script>
+    function fillTemplate(user, id, body) {
+        document.getElementById("username").value = user;
+        document.getElementById("user_id").value = id;
+        document.getElementById("message_body").value = body;
+        flashElement(document.getElementById("username"));
+        flashElement(document.getElementById("message_body"));
+    }
+
+    function flashElement(el) {
+        el.style.borderColor = "#00c8ff";
+        el.style.boxShadow = "0 0 10px rgba(0, 200, 255, 0.4)";
+        setTimeout(() => {
+            el.style.borderColor = "rgba(255,255,255,0.1)";
+            el.style.boxShadow = "none";
+        }, 500);
+    }
+</script>
+{% endblock %}

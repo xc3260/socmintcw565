@@ -1,0 +1,397 @@
+{% extends "base.html" %}
+
+{% block title %}Threat Indicators - SOCMINT Platform{% endblock %}
+
+{% block page_title %}🛡️ Threat Indicators (IOCs) Database{% endblock %}
+{% block page_subtitle %}Search and manage intelligence indicators (IPs, domains, hashes, wallets) synchronized with Elasticsearch and local SQL fallback.{% endblock %}
+
+{% block extra_head %}
+<style>
+.modal-overlay {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(8, 12, 22, 0.85);
+    backdrop-filter: blur(10px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+}
+.modal-content {
+    background: #0d1224;
+    border: 1px solid rgba(0, 200, 255, 0.15);
+    border-radius: 16px;
+    padding: 28px;
+    width: 90%;
+    max-width: 550px;
+    box-shadow: 0 10px 40px rgba(0, 200, 255, 0.1);
+    animation: modalFadeIn 0.3s ease;
+}
+@keyframes modalFadeIn {
+    from { opacity: 0; transform: translateY(-15px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.search-badge {
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: bold;
+    font-family: 'Share Tech Mono', monospace;
+}
+.badge-es {
+    background: rgba(22, 163, 74, 0.1);
+    border: 1px solid rgba(22, 163, 74, 0.3);
+    color: #4ade80;
+}
+.badge-sql {
+    background: rgba(234, 179, 8, 0.1);
+    border: 1px solid rgba(234, 179, 8, 0.3);
+    color: #facc15;
+}
+.confidence-bar-container {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 4px;
+    height: 8px;
+    width: 80px;
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+}
+.confidence-bar {
+    height: 100%;
+    border-radius: 4px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Engine Status Info Banner -->
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 12px 20px; background: rgba(255,255,255,0.02); border: 1px solid var(--card-border); border-radius: 10px;">
+    <div style="font-size: 13px; color: var(--text-muted);">
+        Search Status: 
+        {% if is_es %}
+            <span class="search-badge badge-es">🟢 Elasticsearch Engine Online</span>
+        {% else %}
+            <span class="search-badge badge-sql">🟡 Database Fallback Mode Active</span>
+        {% endif %}
+    </div>
+    <div style="font-family: 'Share Tech Mono', monospace; font-size: 12px; color: var(--text-muted);">
+        Matched Records: <strong style="color: white;">{{ total }}</strong>
+    </div>
+</div>
+
+<div class="split-grid">
+    
+    <!-- Intake Panel (Form) -->
+    <div class="panel" style="margin: 0; align-self: start;">
+        <h2>Register Threat IOC</h2>
+        <form method="POST" action="{{ url_for('indicators.create_indicator') }}">
+            <label for="value">Indicator Value</label>
+            <input type="text" id="value" name="value" placeholder="e.g. 198.51.100.42 or bad-domain.com" required style="background: #080c16;">
+            
+            <label for="type">Indicator Type</label>
+            <select id="type" name="type">
+                <option value="Domain">Domain Name</option>
+                <option value="IPv4">IPv4 Address</option>
+                <option value="IPv6">IPv6 Address</option>
+                <option value="URL">URL Link</option>
+                <option value="Email">Email Address</option>
+                <option value="Username">Handle/Username</option>
+                <option value="Hash">File Hash (MD5/SHA)</option>
+                <option value="Wallet">Crypto Wallet</option>
+                <option value="CVE">CVE Identifier</option>
+                <option value="Filename">Filename</option>
+            </select>
+            
+            <label for="severity">Severity Assessment</label>
+            <select id="severity" name="severity">
+                <option value="Low">Low</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="High">High</option>
+                <option value="Critical">Critical</option>
+            </select>
+
+            <label for="confidence">Confidence Rating (0 - 100%)</label>
+            <input type="number" id="confidence" name="confidence" min="0" max="100" value="70" required style="background: #080c16;">
+
+            <label for="source">Intel Source</label>
+            <input type="text" id="source" name="source" placeholder="e.g. MISP Share / Analyst Intel" value="Manual Analysis" required style="background: #080c16;">
+
+            <label for="description">IOC Narrative / Context</label>
+            <textarea id="description" name="description" placeholder="Briefly describe why this indicator was registered..." style="background: #080c16; height: 80px; width: 100%; border: 1px solid var(--input-border); border-radius: 10px; color: white; padding: 12px; font-size: 14px; outline: none;"></textarea>
+
+            <label for="tags">Keywords / Tags (Comma-separated)</label>
+            <input type="text" id="tags" name="tags" placeholder="scam, botnet, upi_fraud" style="background: #080c16; margin-bottom: 15px;">
+
+            <label for="case_id">Associated Investigation Case</label>
+            <select id="case_id" name="case_id">
+                <option value="">-- No Case Association --</option>
+                {% for c in cases %}
+                    <option value="{{ c.id }}">#{{ c.id }} - {{ c.case_title }}</option>
+                {% endfor %}
+            </select>
+
+            <button type="submit" style="width: 100%; margin-top: 20px;">🛡️ Publish Threat IOC</button>
+        </form>
+    </div>
+
+    <!-- Results Panel & Directory Table -->
+    <div style="display: flex; flex-direction: column; gap: 20px;">
+        
+        <!-- Search & Filter Console -->
+        <div class="panel" style="margin: 0; padding: 20px;">
+            <form method="GET" action="{{ url_for('indicators.list_indicators') }}" style="display: flex; gap: 12px; flex-wrap: wrap; margin: 0; align-items: center;">
+                <div style="flex: 2; min-width: 250px;">
+                    <input type="text" name="query" placeholder="Type value, tag, or description to search..." value="{{ query or '' }}" style="background: #080c16; padding: 10px 14px; height: 42px;">
+                </div>
+                
+                <div style="flex: 1; min-width: 120px;">
+                    <select name="type" style="padding: 10px 14px; height: 42px;">
+                        <option value="">All IOC Types</option>
+                        <option value="Domain" {% if selected_type == 'Domain' %}selected{% endif %}>Domain</option>
+                        <option value="IPv4" {% if selected_type == 'IPv4' %}selected{% endif %}>IPv4</option>
+                        <option value="IPv6" {% if selected_type == 'IPv6' %}selected{% endif %}>IPv6</option>
+                        <option value="URL" {% if selected_type == 'URL' %}selected{% endif %}>URL</option>
+                        <option value="Email" {% if selected_type == 'Email' %}selected{% endif %}>Email</option>
+                        <option value="Username" {% if selected_type == 'Username' %}selected{% endif %}>Username</option>
+                        <option value="Hash" {% if selected_type == 'Hash' %}selected{% endif %}>File Hash</option>
+                        <option value="Wallet" {% if selected_type == 'Wallet' %}selected{% endif %}>Wallet Address</option>
+                        <option value="CVE" {% if selected_type == 'CVE' %}selected{% endif %}>CVE</option>
+                        <option value="Filename" {% if selected_type == 'Filename' %}selected{% endif %}>Filename</option>
+                    </select>
+                </div>
+
+                <div style="flex: 1; min-width: 120px;">
+                    <select name="severity" style="padding: 10px 14px; height: 42px;">
+                        <option value="">All Severities</option>
+                        <option value="Low" {% if selected_severity == 'Low' %}selected{% endif %}>Low</option>
+                        <option value="Medium" {% if selected_severity == 'Medium' %}selected{% endif %}>Medium</option>
+                        <option value="High" {% if selected_severity == 'High' %}selected{% endif %}>High</option>
+                        <option value="Critical" {% if selected_severity == 'Critical' %}selected{% endif %}>Critical</option>
+                    </select>
+                </div>
+
+                <div>
+                    <button type="submit" style="padding: 10px 20px; height: 42px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                        🔍 Filter
+                    </button>
+                </div>
+                
+                {% if query or selected_type or selected_severity %}
+                <div>
+                    <a href="{{ url_for('indicators.list_indicators') }}" style="font-size: 13px; color: #ef4444; font-weight: bold; text-decoration: underline;">Clear Filters</a>
+                </div>
+                {% endif %}
+            </form>
+        </div>
+
+        <!-- Indicators Table -->
+        <div class="table-card" style="margin: 0; flex: 1;">
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Threat Indicator</th>
+                            <th>Class</th>
+                            <th>Severity</th>
+                            <th>Confidence</th>
+                            <th>Assoc. Case</th>
+                            <th>Created By</th>
+                            <th>Operations</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if indicators %}
+                            {% for ind in indicators %}
+                            <tr>
+                                <td>
+                                    <div style="font-family: 'Share Tech Mono', monospace; font-weight: bold; font-size: 14px; color: white;">
+                                        {% if ind.highlight and ind.highlight.value %}
+                                            {{ ind.highlight.value[0] | safe }}
+                                        {% else %}
+                                            {{ ind.value }}
+                                        {% endif %}
+                                    </div>
+                                    {% if ind.tags %}
+                                        <div style="margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap;">
+                                            {% for t in ind.tags.split(',') %}
+                                                {% if t.strip() %}
+                                                    <span style="font-size: 10px; background: rgba(0, 200, 255, 0.05); color: #00c8ff; border: 1px solid rgba(0, 200, 255, 0.15); border-radius: 4px; padding: 1px 4px;">{{ t.strip() }}</span>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span style="font-size: 12px; color: var(--text-muted); font-weight: bold;">{{ ind.type }}</span>
+                                </td>
+                                <td>
+                                    {% if ind.severity == 'Critical' %}
+                                        <span class="severity-critical">CRITICAL</span>
+                                    {% elif ind.severity == 'High' %}
+                                        <span class="severity-high">HIGH</span>
+                                    {% elif ind.severity == 'Medium' %}
+                                        <span class="severity-medium">MEDIUM</span>
+                                    {% else %}
+                                        <span class="severity-low">LOW</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <span style="font-family: 'Share Tech Mono', monospace; font-size: 12px; font-weight: bold; width: 30px;">{{ ind.confidence }}%</span>
+                                        <div class="confidence-bar-container">
+                                            {% set conf_color = '#ef4444' if ind.confidence < 40 else ('#facc15' if ind.confidence < 75 else '#22c55e') %}
+                                            <div class="confidence-bar" style="width: {{ ind.confidence }}%; background-color: {{ conf_color }};"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if ind.case_id %}
+                                        <a href="{{ url_for('cases.case_details', case_id=ind.case_id) }}" style="font-family: 'Share Tech Mono', monospace; font-weight: bold;">
+                                            📁 Case #{{ ind.case_id }}
+                                        </a>
+                                    {% else %}
+                                        <span style="color: var(--text-muted); font-style: italic; font-size: 12px;">None</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span style="font-size: 12px; color: var(--text-muted);">{{ ind.created_by or 'system' }}</span>
+                                </td>
+                                <td>
+                                    <div style="display: flex; gap: 6px;">
+                                        <button class="btn-view" onclick="triggerEditModal({{ ind | tojson | safe }})">
+                                            Edit
+                                        </button>
+                                        <form method="POST" action="{{ url_for('indicators.delete_indicator', id=ind.id) }}" onsubmit="return confirm('Confirm deletion of indicator {{ ind.value }}?')" style="margin:0;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn-view" style="color: #f87171; background: rgba(239, 68, 68, 0.05); border-color: rgba(239, 68, 68, 0.2);">
+                                                Delete
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: var(--text-muted); font-style: italic; padding: 24px;">
+                                    No threat indicators found.
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Simple Pagination Control -->
+            {% if total > per_page %}
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+                <div style="font-size: 12px; color: var(--text-muted);">
+                    Showing page {{ page }} ({{ per_page }} items per page)
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    {% if page > 1 %}
+                        <a href="{{ url_for('indicators.list_indicators', page=page-1, query=query, type=selected_type, severity=selected_severity) }}" class="btn-view">Previous</a>
+                    {% endif %}
+                    {% if total > page * per_page %}
+                        <a href="{{ url_for('indicators.list_indicators', page=page+1, query=query, type=selected_type, severity=selected_severity) }}" class="btn-view">Next</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Interactive Modal for Editing Threat Indicators -->
+<div id="editModal" class="modal-overlay">
+    <div class="modal-content">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 12px; margin-bottom: 20px;">
+            <h2 style="margin: 0; font-size: 18px; color: white;">✏️ Update Threat Indicator</h2>
+            <button onclick="closeEditModal()" style="background: transparent; border: none; color: var(--text-muted); font-size: 20px; cursor: pointer; padding: 0; box-shadow: none; transform: none; width: auto; height: auto;">&times;</button>
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <span style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: bold; letter-spacing: 0.5px; display: block;">Indicator Value</span>
+            <div id="edit_value_display" style="font-family: 'Share Tech Mono', monospace; font-size: 16px; font-weight: bold; color: #00c8ff; background: rgba(0, 200, 255, 0.05); padding: 12px; border-radius: 8px; border: 1px solid rgba(0, 200, 255, 0.1); margin-top: 6px;"></div>
+        </div>
+
+        <form id="editForm" method="POST" action="">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            
+            <label for="edit_severity" style="margin-top: 10px;">Severity</label>
+            <select id="edit_severity" name="severity">
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+                <option value="Critical">Critical</option>
+            </select>
+
+            <label for="edit_confidence">Confidence (0 - 100%)</label>
+            <input type="number" id="edit_confidence" name="confidence" min="0" max="100" required style="background: #080c16;">
+
+            <label for="edit_source">Source</label>
+            <input type="text" id="edit_source" name="source" required style="background: #080c16;">
+
+            <label for="edit_description">Description / Notes</label>
+            <textarea id="edit_description" name="description" style="background: #080c16; height: 80px; width: 100%; border: 1px solid var(--input-border); border-radius: 10px; color: white; padding: 12px; font-size: 14px; outline: none;"></textarea>
+
+            <label for="edit_tags">Tags</label>
+            <input type="text" id="edit_tags" name="tags" style="background: #080c16;">
+
+            <label for="edit_case_id">Associated Case</label>
+            <select id="edit_case_id" name="case_id">
+                <option value="">-- No Case Association --</option>
+                {% for c in cases %}
+                    <option value="{{ c.id }}">#{{ c.id }} - {{ c.case_title }}</option>
+                {% endfor %}
+            </select>
+
+            <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 25px;">
+                <button type="button" onclick="closeEditModal()" style="background: #334155; color: white; box-shadow: none;">Cancel</button>
+                <button type="submit">Update IOC parameters</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function triggerEditModal(indicator) {
+    const modal = document.getElementById("editModal");
+    const editForm = document.getElementById("editForm");
+    
+    // Set form action target
+    editForm.action = `/indicator/${indicator.id}/edit`;
+    
+    // Populate form elements
+    document.getElementById("edit_value_display").innerText = indicator.value;
+    document.getElementById("edit_severity").value = indicator.severity;
+    document.getElementById("edit_confidence").value = indicator.confidence;
+    document.getElementById("edit_source").value = indicator.source || '';
+    document.getElementById("edit_description").value = indicator.description || '';
+    document.getElementById("edit_tags").value = indicator.tags || '';
+    document.getElementById("edit_case_id").value = indicator.case_id || '';
+    
+    // Open Modal
+    modal.style.display = "flex";
+}
+
+function closeEditModal() {
+    document.getElementById("editModal").style.display = "none";
+}
+
+// Close modal on outer clicks
+window.onclick = function(event) {
+    const modal = document.getElementById("editModal");
+    if (event.target === modal) {
+        modal.style.display = "none";
+    }
+}
+</script>
+{% endblock %}

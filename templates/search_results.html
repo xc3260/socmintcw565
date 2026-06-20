@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+
+{% block title %}Search Results - SOCMINT Platform{% endblock %}
+{% block page_title %}Global Entity Search{% endblock %}
+{% block page_subtitle %}Aggregated intelligence matches for query: "{{ query }}"{% endblock %}
+
+{% block content %}
+<div class="panel" style="margin-bottom: 25px; background: rgba(255,255,255,0.01); border: 1px solid var(--card-border);">
+    <h2 style="margin: 0 0 15px 0; font-size: 18px; color: var(--text-title); display: flex; align-items: center; gap: 8px;">
+        🔍 Unified OSINT Investigation Engine
+    </h2>
+    <form action="{{ url_for('dashboard.global_search') }}" method="POST" enctype="multipart/form-data" style="display: grid; grid-template-columns: 2fr 1fr auto; gap: 15px; align-items: end;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+            <label style="display: block; font-size: 11px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; font-weight: bold;">Search Query Lead</label>
+            <input type="text" name="query" value="{% if 'Image Hash:' not in query %}{{ query }}{% endif %}" placeholder="Enter Username, Email, Phone, UPI ID, Cryptocurrency wallet, URL..." style="width: 100%; padding: 10px 12px; font-size: 13.5px; background: #0b1020; border: 1px solid var(--card-border); border-radius: 6px; color: white;">
+        </div>
+        <div>
+            <label style="display: block; font-size: 11px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; font-weight: bold;">Upload Intelligence Image</label>
+            <input type="file" name="search_image" accept="image/*" style="width: 100%; font-size: 12px; color: #cbd5e1; background: #0b1020; border: 1px solid var(--card-border); border-radius: 6px; padding: 7px 10px;">
+        </div>
+        <button type="submit" style="padding: 11px 22px; font-size: 13.5px; font-weight: bold; background: var(--accent-gradient); color: #080d1a; border: none; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: none; height: 39px;">
+            Search Target
+        </button>
+    </form>
+</div>
+
+<div class="panel" style="margin-bottom: 25px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+        <div>
+            <h2 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+                🔍 Query Analysis
+            </h2>
+            <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">
+                Parsed intelligence indicators identified in your search string.
+            </p>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <a href="{{ url_for('dashboard.dashboard') }}" class="btn-view" style="padding: 10px 18px; font-size: 14px;">
+                ◀ Console Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Extracted Indicators from query -->
+    <div style="margin-top: 20px; display: flex; flex-wrap: wrap; gap: 10px;">
+        {% if 'Image Hash:' in query %}
+            <span class="badge-role" style="background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.25); color: #22c55e; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-family: 'Share Tech Mono', monospace;">
+                📷 {{ query }}
+            </span>
+        {% elif query_indicators %}
+            {% for ind in query_indicators %}
+                <span class="badge-role" style="background: rgba(168, 85, 247, 0.1); border: 1px solid rgba(168, 85, 247, 0.25); color: #c084fc; padding: 6px 12px; border-radius: 6px; font-size: 13px;">
+                    🔑 {{ ind.type }}: <strong>{{ ind.value }}</strong>
+                </span>
+            {% endfor %}
+        {% else %}
+            <span style="color: var(--text-muted); font-style: italic; font-size: 14px;">No standard forensic indicators detected directly in the search text. Standard substring matching applied.</span>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Indicator Match Aggregations -->
+{% if indicator_matches %}
+    {% for match in indicator_matches %}
+        {% if match.alerts or match.cases %}
+        <div class="panel" style="border-left: 4px solid #a855f7; background: rgba(168, 85, 247, 0.02);">
+            <h3 style="color: #c084fc; font-size: 16px; margin-bottom: 15px; font-family: 'Share Tech Mono', monospace;">
+                🎯 Linked Entity Found: {{ match.indicator.type }} ({{ match.indicator.value }})
+            </h3>
+            
+            {% if match.cases %}
+            <div style="margin-bottom: 15px;">
+                <h4 style="font-size: 14px; color: var(--text-title); margin-bottom: 8px;">Related Cases</h4>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Case ID</th>
+                                <th>Title</th>
+                                <th>Priority</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in match.cases %}
+                            <tr>
+                                <td style="font-family: 'Share Tech Mono', monospace;">#{{ c.id }}</td>
+                                <td style="font-weight: 600; color: var(--text-title);">{{ c.case_title }}</td>
+                                <td>
+                                    <span class="{% if c.priority == 'Critical' %}severity-critical{% elif c.priority == 'High' %}severity-high{% elif c.priority == 'Medium' %}severity-medium{% else %}severity-low{% endif %}">
+                                        {{ c.priority }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="{% if c.status == 'Closed' %}status-complete{% elif c.status == 'Open' %}status-open{% else %}status-investigating{% endif %}">
+                                        {{ c.status }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('cases.case_details', case_id=c.id) }}" class="btn-view">Workspace</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if match.alerts %}
+            <div>
+                <h4 style="font-size: 14px; color: var(--text-title); margin-bottom: 8px;">Related Alerts</h4>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Alert ID</th>
+                                <th>Platform</th>
+                                <th>Username/Target</th>
+                                <th>Alert Type</th>
+                                <th>Severity</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for alert in match.alerts %}
+                            <tr>
+                                <td style="font-family: 'Share Tech Mono', monospace;">#{{ alert.id }}</td>
+                                <td><span class="badge-role" style="background: rgba(255,255,255,0.05); padding: 3px 6px; border-radius: 4px; font-size: 11px;">{{ alert.platform }}</span></td>
+                                <td style="font-weight: bold; color: var(--text-title);">{{ alert.username }}</td>
+                                <td>{{ alert.alert_type }}</td>
+                                <td>
+                                    <span class="{% if alert.severity == 'Critical' %}severity-critical{% elif alert.severity == 'High' %}severity-high{% elif alert.severity == 'Medium' %}severity-medium{% else %}severity-low{% endif %}">
+                                        {{ alert.severity }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('alerts.alert_details', alert_id=alert.id) }}" class="btn-view">Details</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    {% endfor %}
+{% endif %}
+
+<!-- Tabular Results Grid -->
+<div class="tool-grid">
+    <!-- Cases Results -->
+    <div class="panel" style="margin-bottom: 0;">
+        <h2>📂 Cases Match ({{ cases | length }})</h2>
+        {% if cases %}
+            <div style="display: flex; flex-direction: column; gap: 12px; max-height: 400px; overflow-y: auto; padding-right: 5px;">
+                {% for c in cases %}
+                <div style="padding: 15px; background: rgba(255,255,255,0.02); border: 1px solid var(--card-border); border-radius: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: start;">
+                        <span style="font-family: 'Share Tech Mono', monospace; font-size: 12px; color: var(--primary-color);">CASE #{{ c.id }}</span>
+                        <span class="{% if c.priority == 'Critical' %}severity-critical{% elif c.priority == 'High' %}severity-high{% else %}severity-low{% endif %}" style="font-size: 11px;">{{ c.priority }}</span>
+                    </div>
+                    <h4 style="margin: 6px 0; color: var(--text-title); font-size: 15px;">{{ c.case_title }}</h4>
+                    <p style="color: var(--text-muted); font-size: 12px; line-height: 1.4; margin-bottom: 10px;">{{ c.description | truncate(100) }}</p>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 11px; color: var(--text-muted);">Status: {{ c.status }}</span>
+                        <a href="{{ url_for('cases.case_details', case_id=c.id) }}" class="btn-view" style="padding: 4px 8px; font-size: 11px;">View</a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p style="color: var(--text-muted); font-style: italic; font-size: 14px;">No cases matched the search term.</p>
+        {% endif %}
+    </div>
+
+    <!-- Investigations Results -->
+    <div class="panel" style="margin-bottom: 0;">
+        <h2>🔍 OSINT Investigations ({{ investigations | length }})</h2>
+        {% if investigations %}
+            <div style="display: flex; flex-direction: column; gap: 12px; max-height: 400px; overflow-y: auto; padding-right: 5px;">
+                {% for inv in investigations %}
+                <div style="padding: 15px; background: rgba(255,255,255,0.02); border: 1px solid var(--card-border); border-radius: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: start;">
+                        <span style="font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #facc15;">INV #{{ inv.id }}</span>
+                        <span style="font-family: 'Share Tech Mono', monospace; font-size: 11px; background: rgba(250, 204, 21, 0.1); color: #facc15; padding: 2px 6px; border-radius: 4px;">{{ inv.target_type }}</span>
+                    </div>
+                    <h4 style="margin: 6px 0; color: var(--text-title); font-size: 15px;">{{ inv.target }}</h4>
+                    <p style="color: var(--text-muted); font-size: 12px; line-height: 1.4; margin-bottom: 10px;">Status: {{ inv.status }} | Platform: {{ inv.platform }}</p>
+                    <div style="display: flex; justify-content: flex-end;">
+                        <a href="{{ url_for('investigation.investigation_details', investigation_id=inv.id) }}" class="btn-view" style="padding: 4px 8px; font-size: 11px; border-color: rgba(250, 204, 21, 0.3); color: #facc15;">View OSINT</a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p style="color: var(--text-muted); font-style: italic; font-size: 14px;">No investigations matched the search term.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="tool-grid" style="margin-top: 25px;">
+    <!-- Alerts Results -->
+    <div class="panel" style="margin-bottom: 0;">
+        <h2>🚨 Alerts Ingested ({{ alerts | length }})</h2>
+        {% if alerts %}
+            <div style="display: flex; flex-direction: column; gap: 12px; max-height: 400px; overflow-y: auto; padding-right: 5px;">
+                {% for alert in alerts %}
+                <div style="padding: 15px; background: rgba(255,255,255,0.02); border: 1px solid var(--card-border); border-radius: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: start;">
+                        <span style="font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #ef4444;">ALERT #{{ alert.id }}</span>
+                        <span class="{% if alert.severity == 'Critical' %}severity-critical{% elif alert.severity == 'High' %}severity-high{% else %}severity-low{% endif %}" style="font-size: 11px;">{{ alert.severity }}</span>
+                    </div>
+                    <h4 style="margin: 6px 0; color: var(--text-title); font-size: 14px;">{{ alert.username }} ({{ alert.platform }})</h4>
+                    <p style="color: var(--text-muted); font-size: 12px; line-height: 1.4; margin-bottom: 10px;">{{ alert.raw_message | truncate(80) }}</p>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 11px; color: var(--text-muted);">{{ alert.alert_type }}</span>
+                        <a href="{{ url_for('alerts.alert_details', alert_id=alert.id) }}" class="btn-view" style="padding: 4px 8px; font-size: 11px;">View</a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p style="color: var(--text-muted); font-style: italic; font-size: 14px;">No alerts matched the search term.</p>
+        {% endif %}
+    </div>
+
+    <!-- Case Evidence Results -->
+    <div class="panel" style="margin-bottom: 0;">
+        <h2>📎 Case Evidence Artifacts ({{ evidence | length }})</h2>
+        {% if evidence %}
+            <div style="display: flex; flex-direction: column; gap: 12px; max-height: 400px; overflow-y: auto; padding-right: 5px;">
+                {% for item in evidence %}
+                <div style="padding: 15px; background: rgba(255,255,255,0.02); border: 1px solid var(--card-border); border-radius: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: start;">
+                        <span style="font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #22c55e;">EVIDENCE #{{ item.id }}</span>
+                        <span style="font-family: 'Share Tech Mono', monospace; font-size: 11px; background: rgba(34, 197, 94, 0.1); color: #22c55e; padding: 2px 6px; border-radius: 4px;">{{ item.evidence_type }}</span>
+                    </div>
+                    <h4 style="margin: 6px 0; color: var(--text-title); font-size: 14px;">{{ item.title }}</h4>
+                    {% if item.associated_entity %}
+                        <p style="font-size: 12px; margin-bottom: 4px;"><span style="color: var(--text-muted);">Entity:</span> <strong style="color: var(--text-title);">{{ item.associated_entity }}</strong></p>
+                    {% endif %}
+                    {% if item.tags %}
+                        <p style="font-size: 11px; margin-bottom: 6px;"><span style="color: var(--text-muted);">Tags:</span> <code style="color: #38bdf8;">{{ item.tags }}</code></p>
+                    {% endif %}
+                    <p style="color: var(--text-muted); font-size: 12px; line-height: 1.4; margin-bottom: 10px;">{{ item.description | truncate(80) }}</p>
+                    <div style="display: flex; justify-content: flex-end;">
+                        <a href="{{ url_for('cases.case_details', case_id=item.case_id) }}" class="btn-view" style="padding: 4px 8px; font-size: 11px; border-color: rgba(34, 197, 94, 0.3); color: #22c55e;">View Case</a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p style="color: var(--text-muted); font-style: italic; font-size: 14px;">No evidence artifacts matched the search term.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

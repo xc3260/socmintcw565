@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SOCMINT Briefing Report - Case #{{ case.id }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #0f172a;
+            --text-color: #334155;
+            --accent-color: #3b82f6;
+            --border-color: #e2e8f0;
+            --bg-muted: #f8fafc;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            color: var(--text-color);
+            line-height: 1.6;
+            margin: 40px;
+            background: #ffffff;
+        }
+
+        .no-print-btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            display: inline-block;
+            font-family: 'Outfit', sans-serif;
+            text-decoration: none;
+        }
+        
+        .no-print-btn:hover {
+            background: #2563eb;
+        }
+
+        .header-block {
+            border-bottom: 3px solid var(--primary-color);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+
+        .header-meta {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+            background: var(--bg-muted);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .meta-item {
+            font-size: 14px;
+        }
+
+        .meta-item strong {
+            color: var(--primary-color);
+        }
+
+        h1, h2, h3 {
+            color: var(--primary-color);
+            margin-top: 0;
+        }
+
+        h2 {
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+            margin-top: 35px;
+            font-size: 20px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            margin-bottom: 25px;
+        }
+
+        th, td {
+            border: 1px solid var(--border-color);
+            padding: 10px 14px;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        th {
+            background: var(--bg-muted);
+            color: var(--primary-color);
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        .risk-gauge {
+            background: var(--bg-muted);
+            border: 1px solid var(--border-color);
+            border-left: 5px solid #ef4444;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+
+        .timeline {
+            position: relative;
+            padding-left: 20px;
+            border-left: 2px solid var(--border-color);
+            margin-top: 15px;
+        }
+
+        .timeline-event {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .timeline-event::before {
+            content: '';
+            position: absolute;
+            left: -26px;
+            top: 5px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            border: 2px solid #ffffff;
+        }
+
+        .event-meta {
+            font-size: 12px;
+            color: #64748b;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        .event-title {
+            font-weight: 700;
+            color: var(--primary-color);
+            font-size: 14px;
+        }
+
+        .event-desc {
+            font-size: 13px;
+            margin-top: 4px;
+        }
+
+        /* Print Override */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                margin: 0;
+                color: #000000;
+            }
+            .header-meta, .risk-gauge {
+                background: none !important;
+                border: 1px solid #000000 !important;
+            }
+            th {
+                background: none !important;
+            }
+            .timeline-event::before {
+                background: #000000 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="no-print" style="display: flex; gap: 12px; align-items: center; margin-bottom: 30px; flex-wrap: wrap;">
+        <button onclick="window.print();" class="no-print-btn">
+            🖨️ Print Report
+        </button>
+        <a href="{{ url_for('cases.case_report_export', case_id=case.id, format='pdf') }}" class="no-print-btn" style="background: #e11d48;">
+            📕 PDF Export
+        </a>
+        <a href="{{ url_for('cases.case_report_export', case_id=case.id, format='docx') }}" class="no-print-btn" style="background: #2563eb;">
+            📘 DOCX Export
+        </a>
+        <a href="{{ url_for('cases.case_report_export', case_id=case.id, format='md') }}" class="no-print-btn" style="background: #0f172a;">
+            📝 Markdown Export
+        </a>
+        <a href="{{ url_for('cases.case_report_export', case_id=case.id, format='json') }}" class="no-print-btn" style="background: #0d9488;">
+            💻 JSON Export
+        </a>
+        <a href="{{ url_for('cases.case_details', case_id=case.id) }}" class="no-print-btn" style="background: #64748b;">
+            Return to Case
+        </a>
+    </div>
+
+    <div class="header-block">
+        <span style="font-family: 'Share Tech Mono', monospace; color: var(--accent-color); font-weight: bold; letter-spacing: 1px; font-size: 14px;">
+            NATIONAL CYBER AWARENESS & INTELLIGENCE DIVISION (NCAID)
+        </span>
+        <h1 style="font-size: 32px; font-weight: 800; margin-top: 5px;">
+            CASE BRIEFING REPORT: #{{ case.id }}
+        </h1>
+        <p style="font-size: 16px; font-style: italic; color: #64748b; margin-top: 4px;">
+            {{ case.case_title }}
+        </p>
+
+        <div class="header-meta">
+            <div class="meta-item"><strong>Classification:</strong> RESTRICTED // FORENSIC INTEL</div>
+            <div class="meta-item"><strong>Opened Date:</strong> {{ case.created_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC</div>
+            <div class="meta-item"><strong>Assigned Lead:</strong> {{ case.assigned_officer or 'UNASSIGNED' }}</div>
+            <div class="meta-item"><strong>Current Status:</strong> {{ case.status }}</div>
+            <div class="meta-item"><strong>Priority:</strong> {{ case.priority }}</div>
+            <div class="meta-item"><strong>Compiled By:</strong> Operator: {{ current_user.username }}</div>
+        </div>
+    </div>
+
+    <h2>I. Case Overview & Details</h2>
+    <p style="font-size: 14px; margin-bottom: 25px;">
+        {{ case.description }}
+    </p>
+
+    <h2>II. Risk Assessment Indicator Details</h2>
+    <div class="risk-gauge">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <strong style="font-size: 16px; color: var(--primary-color);">Calculated Risk Score:</strong>
+            <span style="font-family: 'Share Tech Mono', monospace; font-size: 24px; font-weight: 800; color: #ef4444;">
+                {{ risk_score }} / 100
+            </span>
+        </div>
+        <p style="font-size: 13px; font-style: italic; color: #64748b; margin-bottom: 12px;">
+            The risk score is dynamically aggregated based on priority tier, threat severity levels, unique indicator nodes, and monitored address patterns.
+        </p>
+        <h4 style="font-size: 13px; color: var(--primary-color); margin-bottom: 6px; text-transform: uppercase;">Activated Risk Signals:</h4>
+        <ul style="margin: 0; padding-left: 20px; font-size: 13px;">
+            {% for signal in risk_breakdown %}
+                <li style="margin-bottom: 4px;">{{ signal }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <h2>III. Extracted Intelligence Indicators</h2>
+    {% if indicators %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Indicator Type</th>
+                    <th>Value</th>
+                    <th>Verification Signature</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ind in indicators %}
+                <tr>
+                    <td style="font-weight: bold;">{{ ind.type }}</td>
+                    <td style="font-family: 'Share Tech Mono', monospace;">{{ ind.value }}</td>
+                    <td style="color: #64748b; font-family: 'Share Tech Mono', monospace; font-size: 11px;">Validated Sensor Match</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="font-style: italic; font-size: 13px; color: #64748b;">No extractable entities (Email, Phone, Crypto Wallet, UPI ID, Hashtag, URL) detected in current case database.</p>
+    {% endif %}
+
+    <h2>IV. Case Evidence Inventory</h2>
+    {% if evidence %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Title / Type</th>
+                    <th>Description</th>
+                    <th>Associated Entity</th>
+                    <th>Tags</th>
+                    <th>Annotation</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in evidence %}
+                <tr>
+                    <td>
+                        <strong style="color: var(--primary-color);">{{ item.title }}</strong><br>
+                        <span style="font-size: 11px; color: #64748b; text-transform: uppercase;">{{ item.evidence_type }}</span>
+                    </td>
+                    <td>
+                        {{ item.description }}
+                        
+                        {% set meta = item.metadata_json|json_loads if item.metadata_json else {} %}
+                        {% if meta and meta.get('Uploaded File Path') and (meta.get('File Format') in ['PNG', 'JPEG', 'JPG', 'WEBP', 'GIF'] or item.evidence_type == 'Screenshot') %}
+                        <div style="margin-top: 8px; max-width: 150px; border: 1px solid #e2e8f0; border-radius: 4px; overflow: hidden;">
+                            <img src="{{ meta.get('Uploaded File Path') }}" alt="Evidence Image" style="width: 100%; height: auto; display: block;">
+                        </div>
+                        {% endif %}
+
+                        {% if meta %}
+                            <div style="margin-top: 8px; font-size: 11px; color: #64748b; line-height: 1.4; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 4px;">
+                                {% if meta.get('SHA-256 Hash') %}
+                                <div><strong>SHA-256:</strong> <code style="font-family: 'Share Tech Mono', monospace; font-size: 10px;">{{ meta.get('SHA-256 Hash') }}</code></div>
+                                {% endif %}
+                                {% if meta.get('File Size') %}
+                                <div><strong>Size:</strong> {{ meta.get('File Size') }}</div>
+                                {% endif %}
+                                {% if meta.get('File Format') %}
+                                <div><strong>Format:</strong> {{ meta.get('File Format') }}</div>
+                                {% endif %}
+                                {% if meta.get('Dimensions') %}
+                                <div><strong>Dimensions:</strong> {{ meta.get('Dimensions') }}</div>
+                                {% endif %}
+                                {% if meta.get('EXIF Metadata') %}
+                                <div style="margin-top: 4px; border-top: 1px solid #e2e8f0; padding-top: 4px;">
+                                    <strong style="color: #0f172a;">EXIF Data:</strong>
+                                    <ul style="margin: 2px 0 0 0; padding-left: 15px; font-size: 10px;">
+                                        {% for exif_key, exif_val in meta.get('EXIF Metadata').items() %}
+                                        <li><strong>{{ exif_key }}:</strong> {{ exif_val }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td style="font-family: 'Share Tech Mono', monospace;">{{ item.associated_entity or 'N/A' }}</td>
+                    <td><code style="background: var(--bg-muted); padding: 2px 4px; font-size: 11px; border-radius: 4px;">{{ item.tags or 'N/A' }}</code></td>
+                    <td style="font-style: italic;">{{ item.annotation or 'N/A' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="font-style: italic; font-size: 13px; color: #64748b;">No physical or digital evidence artifacts attached to this case file.</p>
+    {% endif %}
+
+    <h2>V. YouTube Intelligence & Metadata Preservations</h2>
+    {% if case.youtube_analyses %}
+        {% for run in case.youtube_analyses %}
+        <div style="border: 1px solid #e2e8f0; border-radius: 6px; padding: 15px; margin-bottom: 20px; page-break-inside: avoid;">
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 12px;">
+                <span style="font-weight: bold; font-size: 14px;">Record ID: #{{ run.id }} (Query: {{ run.query }})</span>
+                <span style="font-family: 'Share Tech Mono', monospace; font-size: 12px; text-transform: uppercase;">Category: {{ run.analysis_type }}</span>
+            </div>
+            
+            <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 10px; margin-bottom: 12px; font-size: 12.5px; line-height: 1.5;">
+                <strong>Automatic Analyst Intelligence Summary:</strong><br>
+                {{ run.summary }}
+            </div>
+
+            {% set parsed = run.parsed_metadata|json_loads %}
+            {% if run.analysis_type == 'video' %}
+                <table style="font-size: 12px; margin-bottom: 10px;">
+                    <tr>
+                        <td style="width: 150px; font-weight: bold;">Video Title</td>
+                        <td>{{ parsed.title }}</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight: bold;">Channel Name</td>
+                        <td>{{ parsed.channel_title }} (ID: {{ parsed.channel_id }})</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight: bold;">Upload Date</td>
+                        <td>{{ parsed.published_at }}</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight: bold;">Views / Likes / Comments</td>
+                        <td>Views: {{ parsed.view_count | numberFormat if parsed.view_count else '--' }} | Likes: {{ parsed.like_count | numberFormat if parsed.like_count else '--' }} | Comments: {{ parsed.comment_count | numberFormat if parsed.comment_count else '--' }}</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight: bold;">Duration / Live Status</td>
+                        <td>{{ parsed.duration }} / {{ parsed.live_status }}</td>
+                    </tr>
+                    {% if parsed.tags %}
+                    <tr>
+                        <td style="font-weight: bold;">Meta Tags</td>
+                        <td>{{ parsed.tags | join(', ') }}</td>
+                    </tr>
+                    {% endif %}
+                </table>
+            {% else %}
+                <table style="font-size: 12px; margin-bottom: 10px;">
+                    <tr>
+                        <td style="width: 150px; font-weight: bold;">Channel Title</td>
+                        <td>{{ parsed.title }}</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight: bold;">Custom URL</td>
+                        <td>{{ parsed.custom_url }} (ID: {{ parsed.channel_id }})</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight: bold;">Subscriber Count</td>
+                        <td>{{ parsed.subscriber_count | numberFormat if parsed.subscriber_count else '--' }}</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight: bold;">Total Videos / Country</td>
+                        <td>{{ parsed.video_count }} videos | Country: {{ parsed.country or 'N/A' }}</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight: bold;">Creation Date</td>
+                        <td>{{ parsed.published_at }}</td>
+                    </tr>
+                </table>
+            {% endif %}
+
+            {% if run.analyst_notes %}
+            <div style="margin-top: 10px; font-size: 12px; border-top: 1px solid #e2e8f0; padding-top: 8px;">
+                <strong>Investigator Forensic Remarks:</strong><br>
+                <span style="font-style: italic; color: #334155;">{{ run.analyst_notes }}</span>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    {% else %}
+        <p style="font-style: italic; font-size: 13px; color: #64748b; margin-bottom: 20px;">No YouTube intelligence analysis snapshots attached to this case file.</p>
+    {% endif %}
+
+    <h2>VI. Chronological Audit & History</h2>
+    <div class="timeline">
+        {% for event in timeline_events %}
+        <div class="timeline-event">
+            <div class="event-meta">
+                {{ event.timestamp.strftime('%Y-%m-%d %H:%M:%S') }} UTC | Action by [{{ event.operator }}]
+            </div>
+            <div class="event-title">{{ event.title }}</div>
+            <div class="event-desc">{{ event.description }}</div>
+        </div>
+        {% endfor %}
+    </div>
+
+</body>
+</html>

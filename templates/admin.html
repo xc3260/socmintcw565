@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel - SOCMINT Platform{% endblock %}
+
+{% block page_title %}🔑 Command Center & Admin Panel{% endblock %}
+{% block page_subtitle %}Oversee system-wide metrics, manage analyst credentials, and audit case portfolios.{% endblock %}
+
+{% block content %}
+<!-- Platform Statistics Metrics -->
+<div class="cards" style="margin-bottom: 25px;">
+    <div class="card" style="padding: 15px; text-align: center;">
+        <h3 style="font-size: 10px; margin-bottom: 5px;">Analysts</h3>
+        <h1 style="font-size: 26px; color: #00c8ff;">{{ stats.users_count }}</h1>
+    </div>
+    <div class="card" style="padding: 15px; text-align: center;">
+        <h3 style="font-size: 10px; margin-bottom: 5px;">Alerts Logged</h3>
+        <h1 style="font-size: 26px; color: #facc15;">{{ stats.alerts_count }}</h1>
+    </div>
+    <div class="card" style="padding: 15px; text-align: center;">
+        <h3 style="font-size: 10px; margin-bottom: 5px;">Cases Created</h3>
+        <h1 style="font-size: 26px; color: #8b5cf6;">{{ stats.cases_count }}</h1>
+    </div>
+    <div class="card" style="padding: 15px; text-align: center;">
+        <h3 style="font-size: 10px; margin-bottom: 5px;">OSINT Scans</h3>
+        <h1 style="font-size: 26px; color: #3b82f6;">{{ stats.scans_count }}</h1>
+    </div>
+    <div class="card" style="padding: 15px; text-align: center;">
+        <h3 style="font-size: 10px; margin-bottom: 5px;">Reports Compiled</h3>
+        <h1 style="font-size: 26px; color: #a7f3d0;">{{ stats.reports_count }}</h1>
+    </div>
+    <div class="card" style="padding: 15px; text-align: center;">
+        <h3 style="font-size: 10px; margin-bottom: 5px;">Audit Actions</h3>
+        <h1 style="font-size: 26px; color: #f472b6;">{{ stats.timeline_count }}</h1>
+    </div>
+</div>
+
+<div class="split-grid">
+    
+    <!-- User Creation Form -->
+    <div class="panel" style="margin: 0; align-self: start;">
+        <h2>Create Officer Account</h2>
+        <form method="POST" action="{{ url_for('admin.create_user') }}">
+            <label for="username">Officer Username</label>
+            <input type="text" id="username" name="username" placeholder="e.g. officer_aman" required style="background: #0b1020;">
+            
+            <label for="password">Account Access Password</label>
+            <input type="password" id="password" name="password" placeholder="••••••••" required style="background: #0b1020;">
+            
+            <label for="role">Role Permission level</label>
+            <select id="role" name="role">
+                <option value="officer">Officer (Standard Access)</option>
+                <option value="admin">Administrator (Full Access)</option>
+            </select>
+            
+            <button type="submit" style="width: 100%; margin-top: 15px;">👤 Create Officer Account</button>
+        </form>
+
+        <h2 style="margin-top: 30px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 20px;">System Accounts</h2>
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
+            {% for user in users %}
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 6px;">
+                <div>
+                    <strong style="font-size: 14px; display: block; color: white;">🕵️ {{ user.username }}</strong>
+                    <span style="font-size: 11px; color: {% if user.role == 'admin' %}#ef4444{% else %}#22c55e{% endif %}; font-family: 'Share Tech Mono', monospace; text-transform: uppercase;">
+                        {{ user.role }}
+                    </span>
+                </div>
+                {% if user.id != current_user.id %}
+                    <a href="{{ url_for('admin.delete_user', user_id=user.id) }}" 
+                       onclick="return confirm('Confirm permanent deletion of account: {{ user.username }}?')" 
+                       style="color: #ef4444; font-size: 13px; font-weight: bold;">
+                        Delete
+                    </a>
+                {% else %}
+                    <span style="color: #94a3b8; font-size: 12px; font-style: italic;">Active Session</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Active Portfolios Oversight -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- Case Oversight Table -->
+        <div class="table-card" style="margin: 0;">
+            <h2>System Case Portfolio Oversight</h2>
+            <div class="table-wrapper" style="max-height: 280px; overflow-y: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Case Title</th>
+                            <th>Lead Analyst</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if cases %}
+                            {% for case in cases %}
+                            <tr>
+                                <td>#{{ case.id }}</td>
+                                <td><a href="{{ url_for('cases.case_details', case_id=case.id) }}"><strong>{{ case.case_title }}</strong></a></td>
+                                <td>🕵️ {{ case.assigned_officer }}</td>
+                                <td>
+                                    {% if case.priority == 'Critical' %}
+                                        <span class="severity-critical">CRITICAL</span>
+                                    {% else %}
+                                        <span class="severity-high">{{ case.priority | upper }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if case.status == 'Open' %}
+                                        <span class="status-open">● Open</span>
+                                    {% elif case.status == 'Investigating' %}
+                                        <span class="status-investigating">● Investigating</span>
+                                    {% else %}
+                                        <span class="status-complete">● Closed</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ case.created_at.strftime('%Y-%m-%d') }}</td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: #94a3b8;">No cases resolved or active.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Alert Oversight Table -->
+        <div class="table-card" style="margin: 0;">
+            <h2>System Threat Signals Oversight</h2>
+            <div class="table-wrapper" style="max-height: 280px; overflow-y: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Platform</th>
+                            <th>Account Handle</th>
+                            <th>Scam Category</th>
+                            <th>Severity</th>
+                            <th>Analyst</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if alerts %}
+                            {% for alert in alerts %}
+                            <tr>
+                                <td>#{{ alert.id }}</td>
+                                <td><strong>{{ alert.platform }}</strong></td>
+                                <td>{{ alert.username }}</td>
+                                <td>{{ alert.alert_type }}</td>
+                                <td>
+                                    {% if alert.severity == 'Critical' %}
+                                        <span class="severity-critical">CRITICAL</span>
+                                    {% else %}
+                                        <span class="severity-high">{{ alert.severity | upper }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>🕵️ {{ alert.assigned_to or 'Unassigned' }}</td>
+                                <td>
+                                    {% if alert.status == 'Open' %}
+                                        <span class="status-open">● Open</span>
+                                    {% elif alert.status == 'Investigating' %}
+                                        <span class="status-investigating">● Investigating</span>
+                                    {% elif alert.status == 'Resolved' %}
+                                        <span class="status-complete">● Resolved</span>
+                                    {% else %}
+                                        <span style="color: #8b5cf6; font-weight: bold;">● Escalated</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: #94a3b8;">No threat signals logged in alerts logs.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}

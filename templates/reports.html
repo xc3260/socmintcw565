@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}Briefing Reports - SOCMINT Platform{% endblock %}
+
+{% block page_title %}📑 Intelligence Reporting Center{% endblock %}
+{% block page_subtitle %}Generate formal incident briefings, compile evidence logs, and export cryptographically secure briefs.{% endblock %}
+
+{% block content %}
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 25px; margin-bottom: 30px;">
+    
+    <!-- Left Column: Report Builder -->
+    <div style="display: flex; flex-direction: column; gap: 25px;">
+        
+        <!-- Report creation Form -->
+        <div class="panel" style="margin: 0;">
+            <h2>Compile Intelligence Brief</h2>
+            <form method="POST" action="{{ url_for('reports.create_report') }}">
+                <label for="title">Report Title</label>
+                <input type="text" id="title" name="title" placeholder="e.g. Threat Intel Report: Op CryptoLeak" required style="background: #0b1020;">
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div>
+                        <label for="report_type">Brief Category</label>
+                        <select id="report_type" name="report_type" required>
+                            <option value="Case Briefing">Case Briefing File</option>
+                            <option value="OSINT Target Profile">OSINT Target Profile</option>
+                            <option value="Threat Log Summary">System Threat Log Summary</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="case_id">Associated Case File</label>
+                        <select id="case_id" name="case_id">
+                            <option value="">None / Independent</option>
+                            {% for case in cases %}
+                                <option value="{{ case.id }}" {% if selected_case_id == case.id %}selected{% endif %}>
+                                    #{{ case.id }} - {{ case.case_title }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px;">
+                    <div>
+                        <label for="alert_id">Linked Alert (Optional)</label>
+                        <select id="alert_id" name="alert_id">
+                            <option value="">None</option>
+                            {% for alert in alerts %}
+                                <option value="{{ alert.id }}" {% if selected_alert_id == alert.id %}selected{% endif %}>
+                                    #{{ alert.id }} - {{ alert.username }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="investigation_id">OSINT Scan (Optional)</label>
+                        <select id="investigation_id" name="investigation_id">
+                            <option value="">None</option>
+                            {% for inv in investigations %}
+                                <option value="{{ inv.id }}" {% if selected_investigation_id == inv.id %}selected{% endif %}>
+                                    INV-#{{ inv.id }} - {{ inv.target }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <label for="executive_summary" style="margin-top: 10px;">Executive Summary</label>
+                <textarea id="executive_summary" name="executive_summary" placeholder="Provide a high-level briefing..." style="background: #0b1020; font-size: 13px;" rows="3"></textarea>
+                
+                <button type="submit" style="width: 100%; margin-top: 15px;">📑 Generate Secure Brief</button>
+            </form>
+        </div>
+
+        <!-- History Log of Generated Reports -->
+        <div class="panel" style="margin: 0;">
+            <h2>Briefings Archive History</h2>
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px; max-height: 300px; overflow-y: auto;">
+                {% if reports %}
+                    {% for report in reports %}
+                    <a href="{{ url_for('reports.view_report_details', report_id=report.id) }}" 
+                       style="display: block; padding: 12px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 6px; text-decoration: none; color: white; transition: all 0.2s ease;">
+                        <div style="display: flex; justify-content: space-between; align-items: start;">
+                            <strong style="color: #00c8ff; display: block; font-size: 14px;">📄 {{ report.report_title }}</strong>
+                            {% if report.status == 'Draft' %}
+                                <span style="color: #facc15; font-size: 10px; font-family: 'Share Tech Mono', monospace; font-weight: bold; background: rgba(250,204,21,0.1); padding: 2px 6px; border-radius: 3px;">DRAFT</span>
+                            {% elif report.status == 'Submitted' %}
+                                <span style="color: #3b82f6; font-size: 10px; font-family: 'Share Tech Mono', monospace; font-weight: bold; background: rgba(59,130,246,0.1); padding: 2px 6px; border-radius: 3px;">SUBMITTED</span>
+                            {% else %}
+                                <span style="color: #22c55e; font-size: 10px; font-family: 'Share Tech Mono', monospace; font-weight: bold; background: rgba(34,197,94,0.1); padding: 2px 6px; border-radius: 3px;">APPROVED</span>
+                            {% endif %}
+                        </div>
+                        <span style="font-size: 12px; color: #94a3b8; display: block; margin-top: 4px;">
+                            Ref: Intel-#{{ report.id }} | Analyst: {{ report.created_by }}
+                        </span>
+                    </a>
+                    {% endfor %}
+                {% else %}
+                    <p style="color: #94a3b8; font-style: italic; font-size: 13px;">No reports compiled in the database archive.</p>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Right Column: Interactive Report Inspector -->
+    <div class="panel" style="margin: 0;">
+        {% if selected_report %}
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid rgba(255,255,255,0.08); padding-bottom: 15px; margin-bottom: 20px;">
+                <div>
+                    <h2 style="margin: 0; color: #00c8ff;">{{ selected_report.report_title }}</h2>
+                    <span style="color: #94a3b8; font-size: 13px; font-family: 'Share Tech Mono', monospace; display: block; margin-top: 5px;">
+                        Reference: IntelReport-#{% if selected_report.id < 10 %}0{% endif %}{{ selected_report.id }} | Lead Analyst: 🕵️ {{ selected_report.created_by }}
+                    </span>
+                </div>
+                
+                <a href="{{ url_for('reports.export_report', report_id=selected_report.id) }}" class="btn-assign" style="padding: 10px 20px; border-radius: 6px; height: auto; text-decoration: none; display: flex; align-items: center; gap: 8px;">
+                    📥 Download Plaintext Export
+                </a>
+            </div>
+
+            <!-- Styled Intelligence Sections -->
+            <div style="display: flex; flex-direction: column; gap: 20px; font-size: 15px; line-height: 1.6; color: #cbd5e1;">
+                <div>
+                    <h3 style="color: #ffffff; border-left: 3px solid #00c8ff; padding-left: 10px; margin-bottom: 8px; font-size: 16px;">1. EXECUTIVE BRIEFING SUMMARY</h3>
+                    <p style="white-space: pre-wrap; font-family: inherit;">{{ selected_report.executive_summary }}</p>
+                </div>
+
+                <div>
+                    <h3 style="color: #ffffff; border-left: 3px solid #00c8ff; padding-left: 10px; margin-bottom: 8px; font-size: 16px;">2. OPERATIONAL FINDINGS & ATTACK SIGNATURES</h3>
+                    <div style="background: rgba(0,200,255,0.02); border: 1px solid rgba(0,200,255,0.08); border-radius: 8px; padding: 15px; font-family: 'Share Tech Mono', monospace; font-size: 13px; color: #a7f3d0;">
+                        <pre style="white-space: pre-wrap; word-wrap: break-word; font-family: inherit;">{{ selected_report.findings }}</pre>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 style="color: #ffffff; border-left: 3px solid #00c8ff; padding-left: 10px; margin-bottom: 8px; font-size: 16px;">3. STRATEGIC RISK ASSESSMENT</h3>
+                    <p style="white-space: pre-wrap;">{{ selected_report.risk_assessment }}</p>
+                </div>
+
+                <div>
+                    <h3 style="color: #ffffff; border-left: 3px solid #00c8ff; padding-left: 10px; margin-bottom: 8px; font-size: 16px;">4. RECOMMENDATIONS FOR TEARDOWN / ACTIONS</h3>
+                    <div style="background: rgba(239, 68, 68, 0.03); border: 1px solid rgba(239, 68, 68, 0.15); border-radius: 8px; padding: 15px; color: #f87171; font-family: 'Share Tech Mono', monospace; font-size: 13px;">
+                        <pre style="white-space: pre-wrap; word-wrap: break-word; font-family: inherit;">{{ selected_report.recommendations }}</pre>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 style="color: #ffffff; border-left: 3px solid #00c8ff; padding-left: 10px; margin-bottom: 8px; font-size: 16px;">5. ANALYST DISCOVERY LOG NOTES</h3>
+                    <p style="white-space: pre-wrap; font-family: 'Share Tech Mono', monospace; font-size: 13px;">{{ selected_report.analyst_notes }}</p>
+                </div>
+            </div>
+        {% else %}
+            <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 400px; color: #94a3b8; text-align: center;">
+                <span style="font-size: 64px; display: block; margin-bottom: 20px;">📥</span>
+                <h3>No Intelligence Briefing Selected</h3>
+                <p style="margin-top: 10px; font-size: 14px;">Select an export brief from the archive history list on the left, or fill in parameters to compile a new case report file.</p>
+            </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}
